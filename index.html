@@ -2043,7 +2043,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='207';
+const APP_V='208';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
@@ -2224,7 +2224,7 @@ function viewFollowerHome(){
  if(SO.shareFor!==SO.pilot&&!SO.busy){loadPilot(SO.pilot)}
  const P=pilotData(),tab=S.tab==='plan'?'plan':S.tab==='hist'?'hist':'now';
  const chips=acc.length>1?`<div class="hs" style="display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:0 20px">${acc.map(f=>{const on=f.pilot===SO.pilot,d=dutyOf(friendState(f.pilot));return`<button type="button" data-sact="selpilot" data-u="${f.pilot}" aria-pressed="${on}" style="flex:none;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid ${on?'var(--acc)':'var(--bd)'};background:${on?'rgba(95,211,255,.12)':'transparent'};font-weight:700;font-size:14px;color:${on?'var(--ink)':'var(--mute)'}">${d==='air'?'<span class="live"></span>':''}${esc(firstOf(f.who))}</button>`}).join('')}</div>`:'';
- const head=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-top:24px"><div style="display:flex;align-items:center;gap:12px;min-width:0">${P.who?.avatar?av(P.who,52):''}<header style="min-width:0"><h1 class="h1" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${esc(P.who.name||P.first||'')} ${dutyPill(SO.pilot)}</h1><p class="k" style="margin-top:6px">${P.sh?updLine(P):''}</p></header></div>${avatar}</div>`;
+ const head=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-top:24px"><div style="display:flex;align-items:center;gap:12px;min-width:0">${P.who?.avatar?av(P.who,52):''}<header style="min-width:0"><h1 class="h1">${esc(P.who.name||P.first||'')}</h1>${dutyPill(SO.pilot)?`<div style="margin-top:6px">${dutyPill(SO.pilot)}</div>`:''}<p class="k" style="margin-top:6px">${P.sh?updLine(P):''}</p></header></div>${avatar}</div>`;
  /* planning: name, photo, pilot chips and the view switch stay on top, only the days scroll (like the pilot's own planning) */
  const stick=tab==='plan'&&P.sh&&planDays(P);
  const body=!P.sh?`<p class="k">${SO.busy?'Chargement…':'Ce pilote n’a encore rien partagé.'}</p>`:pilotBody(stick?{...P,noSeg:1}:P,tab);
