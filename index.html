@@ -2235,9 +2235,7 @@ function viewFollowerHome(){
   top=`<div style="position:relative;height:310px;margin:calc(-16px - env(safe-area-inset-top)) -20px 0">
   <div style="position:absolute;inset:12px 0 0;pointer-events:none">${rt.length?mapSVG(rt,{W:390,H:298,pad:36,dx:66,base:P.base||undefined,center:P.base||undefined}):''}</div>
   <div style="position:absolute;inset:0;background:linear-gradient(180deg,var(--bg) 0%,rgb(var(--bgrgb) / .6) 30%,rgb(var(--bgrgb) / 0) 55%,rgb(var(--bgrgb) / .2) 78%,var(--bg) 100%);pointer-events:none"></div>
-  <div style="position:absolute;left:20px;right:20px;top:env(safe-area-inset-top)">${head.replace(/<p class="k" style="margin-top:6px">[\s\S]*?<\/p>/,()=>{const L=updLine(P).split(' · ').filter(x=>!x.startsWith('Mis à jour'));
-    /* over the map: just rank and airline, one short line beside the photo, never wrapping onto the map */
-    return L.length?`<p class="k" style="margin:4px 0 0;max-width:62vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px">${L.join(' · ')}</p>`:''})}
+  <div style="position:absolute;left:20px;right:20px;top:env(safe-area-inset-top)">${head.replace(/<p class="k" style="margin-top:6px">[\s\S]*?<\/p>/,'')/* over the map: just the name and the status pill under it */}
    <p style="margin:18px 0 0"><span class="k" style="font-size:14px">${MOL[now.getMonth()][0].toUpperCase()+MOL[now.getMonth()].slice(1)} ${now.getFullYear()}</span><b style="display:block;font:800 44px/1 var(--disp);letter-spacing:-1px;margin-top:4px">${fmtH(mm)}</b><span class="k" style="font-size:13px">de vol ce mois-ci</span></p></div></div>`}
  if(stick)return wrap(`<div id="rhead" style="position:sticky;top:0;z-index:6;background:var(--bg);margin:calc(-16px - env(safe-area-inset-top)) -20px -6px;padding:env(safe-area-inset-top) 20px 10px;box-shadow:0 1px 0 var(--line);display:flex;flex-direction:column;gap:12px">${head}${chips}${planSeg(pview())}</div>${body}${sMsgEl()}`);
  return wrap(`${top}${tab==='now'?pubCards():''}${chips}${body}${sMsgEl()}`)}
