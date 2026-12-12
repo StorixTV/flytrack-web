@@ -2042,10 +2042,13 @@ function viewAccount(){
  ${accountRows()}
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
+/* same number as the offline cache in sw.js: bump both together */
+const APP_V='207';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
- ${SO.msg?`<p class="k" role="alert" style="color:var(--amb)">${esc(SO.msg)}</p>`:''}`;
+ ${SO.msg?`<p class="k" role="alert" style="color:var(--amb)">${esc(SO.msg)}</p>`:''}
+ <p class="k" style="text-align:center;font-size:12px;margin:4px 0 0">FlyTrack · version ${APP_V}${isNative()?'':' · web'}</p>`;
 
 /* a flight of the planning that has landed (real times from the server) is a past flight for the family right away,
    before the pilot's app puts it in the logbook; the logbook row replaces it once shared (same day and route) */
