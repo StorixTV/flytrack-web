@@ -2287,7 +2287,14 @@ function viewStart(){
 /* planning rows: a city name that does not fit its column shrinks a little, then falls back to the airport code */
 function fitCities(){for(const el of document.querySelectorAll('[data-cty]')){if(el.scrollWidth<=el.clientWidth)continue;el.style.fontSize='13px';if(el.scrollWidth>el.clientWidth)el.textContent=el.dataset.cty}}
 /* re-rendering keeps the open sheet where it was scrolled (ticking photos, toggles…) */
-function render(){const sh=document.querySelector('.sheet'),st=sh?sh.scrollTop:0,sk=S.sheet;renderNow();fitCities();if(SO.needToday&&document.querySelector('[data-day]'))scrollToToday();if(st&&S.sheet===sk){const n=document.querySelector('.sheet');if(n)n.scrollTop=st}}
+/* every render rebuilds the page: an <img> rebuilt from scratch is decoded again and shows its dark background for a
+   moment (photos blinking when switching tabs). Put back the already decoded image for the same address instead. */
+const IMGS=new Map();
+function keepImgs(){for(const n of document.querySelectorAll('img[src]')){const k=n.getAttribute('src');if(!k)continue;const o=IMGS.get(k);
+  if(o&&o!==n&&!o.isConnected&&o.complete&&o.naturalWidth){for(const at of [...o.attributes])if(!n.hasAttribute(at.name))o.removeAttribute(at.name);for(const at of [...n.attributes])o.setAttribute(at.name,at.value);n.replaceWith(o)}
+  else{IMGS.delete(k);IMGS.set(k,n)}}
+ while(IMGS.size>300)IMGS.delete(IMGS.keys().next().value)}
+function render(){const sh=document.querySelector('.sheet'),st=sh?sh.scrollTop:0,sk=S.sheet;renderNow();keepImgs();fitCities();if(SO.needToday&&document.querySelector('[data-day]'))scrollToToday();if(st&&S.sheet===sk){const n=document.querySelector('.sheet');if(n)n.scrollTop=st}}
 function renderNow(){if(S.page==='add'&&S.draft&&!S.draftSet&&document.getElementById('af-d')){try{draftFromForm()}catch(e){}}/* keep what was typed when something re-renders the form */ZMAP_USED=false;renderInner();if($('#bigmap'))bindMap()}
 function renderInner(){
  const app=$('#app');
