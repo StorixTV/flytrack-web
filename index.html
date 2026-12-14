@@ -842,14 +842,22 @@ async function regType(reg){const k=String(reg||'').toUpperCase().replace(/\s/g,
   if(r.ok){const j=await r.json();t=String(j?.response?.aircraft?.icao_type||'').toUpperCase().trim()}
   else if(r.status!==404)return''}catch(e){return''}
  REGT[k]={t,at:Date.now()};store.set('flytrack.regtype',REGT);return t}
-let typeFilling=false;
-async function fillTypes(){if(typeFilling)return;typeFilling=true;let n=0;
+let typeFilling=false,typeAgain=false;
+/* one registration at a time, spaced out; results go into the logbook as they arrive (saved every few), a
+   registration that failed (timeout, busy service) is tried again at the end; a new import while this runs starts
+   another pass once it is done, on the new logbook */
+async function fillTypes(){if(typeFilling){typeAgain=true;return 0}typeFilling=true;let n=0,dirty=0;
+ const apply=(g,t)=>{let k=0;for(const f of S.flights)if(f.reg&&f.reg.toUpperCase()===g&&!f.type){f.type=t;k++}n+=k;dirty+=k};
+ const flush=()=>{if(dirty){dirty=0;save();render()}};
  try{const known=new Map();for(const f of S.flights)if(f.reg&&f.type)known.set(f.reg.toUpperCase(),f.type);
-  const regs=[...new Set(S.flights.filter(f=>f.reg&&!f.type).map(f=>f.reg.toUpperCase()))].slice(0,200);
-  for(const g of regs){const t=known.get(g)||await regType(g);if(!t)continue;
-   for(const f of S.flights)if(f.reg&&f.reg.toUpperCase()===g&&!f.type){f.type=t;n++}
-   if(!known.has(g))await new Promise(r=>setTimeout(r,150))}
-  if(n){save();render()}}finally{typeFilling=false}return n}
+  let regs=[...new Set(S.flights.filter(f=>f.reg&&!f.type).map(f=>f.reg.toUpperCase()))].slice(0,250),miss=[];
+  for(let pass=0;pass<2&&regs.length;pass++){miss=[];let c=0;
+   for(const g of regs){let t=known.get(g);
+    if(!t){const k=String(g).replace(/\s/g,''),hit=REGT[k];t=await regType(g);if(!t&&!(REGT[k]&&REGT[k].at>Date.now()-5e3)&&!hit)miss.push(g);await new Promise(r=>setTimeout(r,pass?600:200))}
+    if(t)apply(g,t);if(++c%8===0)flush()}
+   flush();regs=miss;if(regs.length)await new Promise(r=>setTimeout(r,5000))}}
+ finally{typeFilling=false;flush()}
+ if(typeAgain){typeAgain=false;setTimeout(()=>fillTypes(),500)}return n}
 function bindRegSug(){
  const inp=$('#af-reg'),box=$('#regsug');if(!inp||!box)return;const all=regList(),nd=t=>t.replace(/[^A-Z0-9]/g,'');
  const show=()=>{const q=nd(inp.value.trim().toUpperCase());if(!q){box.style.display='none';return}
@@ -2135,7 +2143,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='217';
+const APP_V='218';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
