@@ -861,7 +861,7 @@ async function fillTypes(){if(typeFilling){typeAgain=true;return 0}typeFilling=t
   let regs=[...new Set(S.flights.filter(f=>f.reg&&!f.type).map(f=>f.reg.toUpperCase()))].slice(0,250),miss=[];
   for(let pass=0;pass<2&&regs.length;pass++){miss=[];let c=0;
    for(const g of regs){let t=known.get(g);
-    if(!t){const k=String(g).replace(/\s/g,''),hit=REGT[k];t=await regType(g);if(!t&&!(REGT[k]&&REGT[k].at>Date.now()-5e3)&&!hit)miss.push(g);await new Promise(r=>setTimeout(r,pass?600:200))}
+    if(!t){const k=String(g).replace(/\s/g,''),hit=REGT[k];t=await regType(g);if(!t&&!(REGT[k]&&REGT[k].at>Date.now()-5e3)&&!hit)miss.push(g);if(!hit)await new Promise(r=>setTimeout(r,pass?600:200))}
     if(t)apply(g,t);if(++c%8===0)flush()}
    flush();regs=miss;if(regs.length)await new Promise(r=>setTimeout(r,5000))}}
  finally{typeFilling=false;flush()}
@@ -2151,7 +2151,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='222';
+const APP_V='223';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
@@ -2532,6 +2532,8 @@ async function importLog(r,fname){
     S.plan={...P,items:I.sort((a,b)=>a.dep-b.dep)};store.set('logbook.plan',S.plan)}
    S.sims=r.ezy?[...(S.sims||[]).filter(x=>!inR(x)),...r.sims].sort((a,b)=>a.d.localeCompare(b.d)):(r.sims||[]);
    {const D=new Set(S.meta?.del||[]);r.flights=r.flights.filter(x=>!D.has(delKey(x)))}
+   /* types already known (previous logbook or the registration cache) are put back at once, only unknown ones are looked up */
+   {const K=new Map();for(const x of S.flights||[])if(x.reg&&x.type)K.set(x.reg.toUpperCase(),x.type);for(const x of r.flights)if(x.reg&&!x.type){const g=x.reg.toUpperCase(),c=REGT[g.replace(/\s/g,'')];x.type=K.get(g)||c?.t||x.type}}
    S.flights=[...r.flights,...keep];reindex();S.meta={at:ymd(new Date()),file:fname,src:r.src||(r.ezy?'easyjet':'logten'),cols:r.ezy&&S.meta?.cols?[...new Set([...S.meta.cols,...r.cols])]:r.cols,me:r.me||S.meta?.me,excl:S.meta?.excl,del:S.meta?.del,pdel:S.meta?.pdel,lightAsked:S.meta?.lightAsked,tinfo:{...(S.meta?.tinfo||{}),...(r.tinfo||{})}};S.sheet=null;S.lightShown=false;S.tab='home';S.flight=null;S.mapSel=null;
    store.set('flytrack.mode','pilot');if(!save())console.warn('stockage indisponible');render();window.scrollTo(0,0);setTimeout(()=>fillTypes(),800)}
 /* files shared to FlyTrack from another app (eCrew, Mail, Fichiers…): "Ouvrir dans FlyTrack" */
