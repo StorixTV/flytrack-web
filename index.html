@@ -339,9 +339,13 @@ const divOf=(f,L)=>{if(L.diverted&&L.to&&ap(L.to)&&ap(L.to)!==ap(f.to))return ap
 const withLive=(fl,live)=>{const M=new Map((live||[]).map(l=>[l.fk,{...(l.data||{}),_p:l.pos||null,_t:l.trail||null,_l:l.land_pos||null}]));return(fl||[]).map(f=>{const L=M.get(f.flt+'|'+f.so);if(!L)return f;
  return{...f,reg:f.reg||L.reg||undefined,lp:L._p,lt:L._t,ao:f.ao??L.ao??L.off??null,ai:f.ai??L.ai??L.on??null,eo:L.eo??null,ei:L.ei??null,cx:L.cancelled?1:0,...(()=>{const dv=divOf(f,L);return{div:f.div||(L.diverted||dv?1:0),divTo:f.divTo||dv||undefined}})()}})};
 /* ADS-B still sees the aircraft at the gate and no off-block: not gone yet, whatever the estimate said */
-const held=f=>{const p=f?.lp;return!!(f&&f.ao==null&&!f.cx&&p&&p.ground&&p.at>Date.now()-10*6e4)};
+/* ... and with no signal at all (no off-block, never seen flying by ADS-B) once the planned or estimated time has
+   passed: delayed until a signal comes, never "in flight" on the timetable alone (up to 3 h after the planned arrival,
+   in case the flight could not be followed) */
+const held=f=>{if(!f||f.ao!=null||f.cx)return false;const p=f.lp,now=Date.now();if(p&&p.ground&&p.at>now-10*6e4)return true;
+ return!!(f.flt&&f.so!=null&&f.ai==null&&!(p&&!p.ground)&&now>(f.eo&&f.eo>f.so?f.eo:f.so)&&now<(f.si??f.so)+3*36e5)};
 const depT=f=>{const e=f.ao??(f.eo&&f.eo>f.so?f.eo:f.so);return f.ao==null&&held(f)?Math.max(e,Date.now()+6e4):e};
-const arrT=f=>f.ai??f.ei??f.si;
+const arrT=f=>f.ai??(held(f)&&f.si!=null&&f.so!=null?Math.max(f.ei??f.si,depT(f)+(f.si-f.so)):f.ei??f.si);
 const lateTxt=f=>{if(f.cx)return'<span style="color:var(--amb);font-weight:700">Vol annulé</span>';const m=lateMin(f);return m>5?`<span style="color:var(--amb);font-weight:700">${f.ao?'parti':'retardé'} avec ${durTxt(m)} de retard</span>`:''};
 const lateMin=f=>{const d=f.ao??(held(f)?Math.max(f.eo??f.so,Date.now()):f.eo);return d!=null&&f.so!=null?Math.round((d-f.so)/6e4):0};
 function airFrac(f,now=Date.now()){const a=depT(f),b=arrT(f);if(a==null||b==null)return null;const up=a+10*6e4,dn=b-5*6e4;if(now<a||now>=b)return null;return dn>up?Math.max(0,Math.min(1,(now-up)/(dn-up))):.5}
@@ -1107,7 +1111,8 @@ function briefing(i){
   i.pic?(withP.length?['people',`<b>${withP.length}e</b> vol avec ${esc(i.pic)} · dernier le ${fdate(withP.at(-1).d)}`]:['people',`Premier vol avec <b>${esc(i.pic)}</b>`]):null,
   day.length>1?['list',`Ta journée : <span class="mono" style="font-weight:700">${[code(day[0].from),...day.map(x=>code(x.to))].map(esc).join(' → ')}</span>`]:null].filter(Boolean)}
 /* the pilot's own flight in progress, from the planning (with FlightAware times from the server when there are some) */
-const myLeg=i=>withLive([{flt:i.flt||'',so:i.dep,si:i.arr,from:i.from,to:i.to}],SO.mylive)[0];
+/* the off-block (and on-block) the pilot typed in are signals too */
+const myLeg=i=>withLive([{flt:i.flt||'',so:i.dep,si:i.arr,from:i.from,to:i.to,...(i.out!=null?{ao:msOf(i.d,i.out)}:{}),...(i.in!=null?{ai:msOf(i.d,i.in)+(i.out!=null&&i.in<i.out?864e5:0)}:{})}],SO.mylive)[0];
 const myInAir=(i,now=Date.now())=>{if(i.dep==null||i.arr==null)return false;const f=myLeg(i);return depT(f)<=now&&now<arrT(f)&&!f.cx};
 function myAirLeg(){const now=Date.now();for(const i of S.plan?.items||[])if(myInAir(i,now))return myLeg(i);return null}
 /* my flight (green route) plus the planes of pilots I follow that are flying now */
@@ -2162,7 +2167,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='225';
+const APP_V='226';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
