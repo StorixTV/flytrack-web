@@ -2054,7 +2054,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='212';
+const APP_V='213';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
@@ -2136,7 +2136,10 @@ document.addEventListener('click',async e=>{
   else if(a==='retryload'){SO.loadErr=false;SO.msg='';render()}
   else if(a==='role'){SO.role=u;const h=$('#sbhandle')?.value,n=$('#sbname')?.value;render();if(h!=null)$('#sbhandle').value=h;if(n!=null)$('#sbname').value=n}
   else if(a==='verify'){const c=($('#sbcode')?.value||'').replace(/\D/g,'');if(c.length<6)return sMsg('Entre le code reçu par e-mail.');
-   SO.busy=true;render();const j=await sbReq('/auth/v1/verify',{method:'POST',body:JSON.stringify({type:'email',email:SO.email,token:c})},false);
+   SO.busy=true;render();
+   /* the code from the e-mail; if it is not one, an account that has a password (the App Store review account) can type it there */
+   let j;try{j=await sbReq('/auth/v1/verify',{method:'POST',body:JSON.stringify({type:'email',email:SO.email,token:c})},false)}
+   catch(e){try{j=await sbReq('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:SO.email,password:c})},false)}catch(e2){SO.busy=false;throw e}}
    store.set('flytrack.sb',j);loadUser();SO.prof=store.get('flytrack.prof')??undefined;SO.loaded=false;SO.following=[];SO.followers=[];SO.fshares={};SO.step='email';SO.busy=false;SO.loadErr=false;render();cloudPull().then(ch=>{if(ch)render()});if(SO.prof)socialLoad().then(render)}
   else if(a==='mkprof'){const h=($('#sbhandle')?.value||'').trim().toLowerCase().replace(/^@/,''),n=($('#sbname')?.value||'').trim();SO.obd={n,h,b:($('#sbbase')?.value||'').trim()};
    if(!/^[a-z0-9_]{3,20}$/.test(h))return sMsg('Pseudo : 3 à 20 caractères, lettres minuscules, chiffres ou _.');
