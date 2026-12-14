@@ -920,6 +920,9 @@ function saveDraft(){
   const dep=d0+(so??0)*6e4;let arr=si!=null?d0+si*6e4:dep+Math.round(gcNM(from,to)/7+25)*6e4;if(arr<=dep)arr+=864e5;
   const it={d:D.d,flt:D.flt.toUpperCase(),from,to,pos:false,type:D.type.toUpperCase(),pic:D.pic,dep,arr,sOut:so,sIn:si,out:out??null,in:null,reg:D.reg.toUpperCase()||undefined,manual:1,pf:D.pf==null?undefined:(D.pf?1:0),pax:parseInt(D.pax)||undefined,rem:D.rem||undefined};for(const k in it)if(it[k]===undefined)delete it[k];
   S.plan=S.plan||{at:ymd(new Date()),items:[]};const I=S.plan.items;let j=D.pk!=null&&D.pk>=0&&I[D.pk]?D.pk:I.findIndex(x=>x.d===it.d&&x.from===it.from&&x.to===it.to&&(!it.flt||!x.flt||x.flt===it.flt));
+  /* a field left empty keeps what the planned flight already had (a roster exported during the flight has no scheduled
+     departure: the flight must not move to midnight, nor lose its number, for the server and the family) */
+  if(j>=0){const x=I[j];if(so==null&&x.dep!=null){it.dep=x.dep;it.sOut=x.sOut??null;if(si==null&&x.arr!=null)it.arr=x.arr}else if(si==null&&x.arr!=null&&x.arr>it.dep)it.arr=x.arr;if(si==null)it.sIn=x.sIn??null;for(const k of['flt','type','pic'])if(!it[k])delete it[k]}
   S.plan.items=(j>=0?I.map((x,n)=>n===j?{...x,...it,pos:x.pos,manual:x.manual}:x):[...I,it]).sort((a,b)=>a.dep-b.dep);store.set('logbook.plan',S.plan);try{autoShare();cloudDirty()}catch(e){}
   S.draft=null;S.page=null;S.tab='flights';render();window.scrollTo(0,0);scrollToFlown();return}
  if(!noTimes&&(out==null||inn==null)){err.textContent='Ce vol est déjà dans ton carnet : il faut l’off-block et l’on-block.';return}
@@ -1134,10 +1137,18 @@ function autoLogPlan(){const now=Date.now();let n=0;
  if(n){S.flights.sort((a,b)=>a.d.localeCompare(b.d)||(a.out??0)-(b.out??0));reindex()}return n}
 /* tracks the server fetched after landing, for flights completed automatically */
 let myTrkAt=0;
+/* the server names a track after FlightAware's off-block; the logbook's off-block (typed in, or from the easyJet
+   logbook) can differ by a few minutes: same date and route, off-block within 20 minutes is the same flight */
 function pullMyTracks(force){const now=Date.now();if(!sbOn()||!uid()||(!force&&now-myTrkAt<10*6e4))return;const lim=ymd(new Date(now-60*864e5));
- const keys=S.flights.filter(f=>f.d>=lim&&f.out!=null&&!TRK.has(fk(f))).slice(-60).map(fk);if(!keys.length)return;myTrkAt=now;
- sbReq(`/rest/v1/tracks?pilot=eq.${uid()}&fk=in.(${keys.map(k=>'"'+encodeURIComponent(k)+'"').join(',')})&select=fk,pts`).then(R=>{let n=0;const up=new Set(store.get('flytrack.tup')||[]);
-  for(const t of R||[])if(t?.pts?.length>1){TRK.set(t.fk,t.pts);tx('readwrite',st=>st.put({fk:t.fk,pts:t.pts}),'tracks').catch(()=>{});up.add(t.fk);n++}
+ const want=S.flights.filter(f=>f.d>=lim&&f.out!=null&&!TRK.has(fk(f))).slice(-60);if(!want.length)return;myTrkAt=now;
+ sbReq(`/rest/v1/tracks?pilot=eq.${uid()}&fk=gte.${encodeURIComponent(want[0].d)}&select=fk`).then(L=>{const map=new Map();
+  for(const f of want){const p=[f.d,f.from,f.to].join('|')+'|';let best=null,bd=21;
+   for(const t of L||[]){const k=t?.fk||'';if(!k.startsWith(p))continue;const m=+k.slice(p.length);let dd=Math.abs(m-f.out);dd=Math.min(dd,1440-dd);if(dd<bd){bd=dd;best=k}}
+   if(best&&![...map.values()].includes(best))map.set(fk(f),best)}
+  if(!map.size)return[];const sk=[...new Set(map.values())];
+  return sbReq(`/rest/v1/tracks?pilot=eq.${uid()}&fk=in.(${sk.map(k=>'"'+encodeURIComponent(k)+'"').join(',')})&select=fk,pts`).then(R=>{const P=new Map((R||[]).map(t=>[t.fk,t.pts]));
+   return[...map].map(([mine,srv])=>({fk:mine,srv,pts:P.get(srv)}))})}).then(R=>{let n=0;const up=new Set(store.get('flytrack.tup')||[]);
+  for(const t of R||[])if(t?.pts?.length>1){TRK.set(t.fk,t.pts);tx('readwrite',st=>st.put({fk:t.fk,pts:t.pts}),'tracks').catch(()=>{});if(t.fk===t.srv)up.add(t.fk);/* under another name: sent again under the logbook's one, for the family */n++}
   if(n){store.set('flytrack.tup',[...up]);try{autoShare()}catch(e){}if(S.page!=='add'&&document.activeElement?.tagName!=='INPUT'){const y=window.scrollY;render();window.scrollTo(0,y)}}}).catch(()=>{})}
 const myShareFl=()=>sbReq(`/rest/v1/shares?pilot=eq.${uid()}&select=flights`).then(r=>r?.[0]?.flights||[]).catch(()=>[]);
 function pollMyLive(){const now=Date.now();if(!sbOn()||!uid())return;const P=S.plan?.items||[],live=P.some(i=>i.dep>now-12*36e5&&i.dep<now+12*36e5),gap=P.some(i=>liveGap(i,now));if(!live&&!gap)return;
@@ -1580,7 +1591,7 @@ function viewPlanFlight(){
  <p class="k" style="margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px">${myInAir(i)?airPill:`<span style="display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid var(--bd);color:var(--ink);font-weight:600">Prévu · ${when}</span>`}heures ${tzTxt()}, d’après ton planning</p>
  <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px"><p style="margin:0;font:800 17px var(--disp)">Briefing</p>${briefing(i).map(([ic,t])=>`<div style="display:flex;gap:10px;align-items:center">${ico(ic,20,'var(--acc)')}<span>${t}</span></div>`).join('')}</section>
  <section class="card" style="padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px">
- ${cell('Avion',esc(tname(i.type))||'—')}${cell('Immatriculation',LV?.data?.reg?esc(LV.data.reg):'pas encore connue',!!LV?.data?.reg)}${cell('Commandant',esc(i.pic)||'—')}${cell('N° de vol',esc(i.flt),true)}${cell('Distance',dist?'≈ '+nf(dist)+' NM':'—',true)}${cell('Visite à '+esc(code(i.to)),'n° '+visits)}
+ ${cell('Avion',esc(tname(i.type))||'—')}${cell('Immatriculation',LV?.data?.reg||i.reg?esc(LV?.data?.reg||i.reg):'pas encore connue',!!(LV?.data?.reg||i.reg))}${cell('Commandant',esc(i.pic)||'—')}${cell('N° de vol',esc(i.flt),true)}${cell('Distance',dist?'≈ '+nf(dist)+' NM':'—',true)}${cell('Visite à '+esc(code(i.to)),'n° '+visits)}
  </section>
  ${traceSec(TR,i.from,i.to)}
  <button type="button" class="btn${i.dep>Date.now()?' ghost':''}" data-plan="${S.planView}" data-pact="add" style="width:100%">Saisir ce vol</button>
@@ -2151,7 +2162,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='224';
+const APP_V='225';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
