@@ -1356,11 +1356,11 @@ function viewMap(F0,X){X=X||{};const O=!!X.other;
 const segment=()=>`<div role="tablist" aria-label="Vols, carte ou hangar" style="display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--surf);border-radius:12px;padding:3px;margin-bottom:16px">${[['vols','Vols'],['carte','Carte'],['avions','Hangar']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${S.fmode===k}" data-fmode="${k}" style="min-height:38px;border:0;border-radius:10px;font-weight:600;font-size:14px;background:${S.fmode===k?'var(--surf2)':'transparent'};color:${S.fmode===k?'var(--ink)':'var(--mute)'}">${l}</button>`).join('')}</div>`;
 
 /* ---------- hangar ---------- */
-const TYPE_NAME={A20N:'A320neo',A21N:'A321neo',A19N:'A319neo',A319:'A319',A320:'A320',A321:'A321',P28A:'Piper PA-28',PA44:'Piper PA-44 Seminole',RF6:'Fournier RF6',RV12:'Van’s RV-12',PS28:'CSA PS-28 Cruiser',B738:'Boeing 737-800',B737:'Boeing 737-700',B38M:'Boeing 737 MAX 8',C172:'Cessna 172',DA40:'Diamond DA40',DA42:'Diamond DA42'};
+const TYPE_NAME={A20N:'A320neo',A21N:'A321neo',A19N:'A319neo',A319:'A319',A320:'A320',A321:'A321',P28A:'Piper PA-28',PA44:'Piper PA-44 Seminole',RF6:'Fournier RF6',RV12:'Van’s RV-12',PS28:'CSA PS-28 Cruiser',CRUZ:'CSA PS-28 Cruiser',B738:'Boeing 737-800',B737:'Boeing 737-700',B38M:'Boeing 737 MAX 8',C172:'Cessna 172',DA40:'Diamond DA40',DA42:'Diamond DA42'};
 const tname=t=>TYPE_NAME[t]||t||'Type non renseigné';
 function profile(type,scaled){
  /* [pattern, drawing, real length in metres]: airliners to scale against a 737-800 (39.47 m, the longest drawing); light aircraft enlarged (a 7.3 m PA-28 = half width) but kept to scale among themselves */
- const art=[[/^P28/i,'pa28.png',7.3],[/^PA44/i,'pa44.png',8.4],[/^RF6/i,'rf6.png',7.1],[/^RV-?12/i,'rv12.png',6.2],[/^PS-?28/i,'ps28.png',6.6],[/^A319$/i,'a319.png',33.84],[/^A320$/i,'a320.png',37.57],[/^A20N$/i,'a20n.png',37.57],[/^B738$/i,'b738.png',39.47]].find(([re])=>re.test(type||''));
+ const art=[[/^P28/i,'pa28.png',7.3],[/^PA44/i,'pa44.png',8.4],[/^RF6/i,'rf6.png',7.1],[/^RV-?12/i,'rv12.png',6.2],[/^(PS-?28|CRUZ)$/i,'ps28.png',6.6],[/^A319$/i,'a319.png',33.84],[/^A320$/i,'a320.png',37.57],[/^A20N$/i,'a20n.png',37.57],[/^B738$/i,'b738.png',39.47]].find(([re])=>re.test(type||''));
  if(art)return`<div style="display:flex;align-items:flex-end;justify-content:center;${scaled?'padding-top:6px':''}"><img src="${art[1]}" alt="" style="display:block;width:${scaled?(art[2]<20?art[2]/7.3*50:art[2]/39.47*100).toFixed(1):88}%;height:auto"></div>`;
  const t=String(type||'').toUpperCase(),airliner=/^(A3|A2|A19|B7|E1|E2)/.test(t),neo=/N$/.test(t)&&airliner,twin=/^(PA44|DA42|BE76|PA34|C310)/.test(t);
  const acc='var(--acc)';
@@ -2151,7 +2151,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='223';
+const APP_V='224';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
