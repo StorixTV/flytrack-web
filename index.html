@@ -135,7 +135,7 @@ function parseExport(text){
  const rows=text.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split('\t'));
  if(rows.length<2)return{err:'Le fichier semble vide.'};
  const H=rows[0].map(h=>h.trim()),I={};for(const k in COLS)I[k]=H.indexOf(COLS[k]);
- if(REQ.some(k=>I[k]<0))return{err:"Ce fichier n'est pas un export LogTen « Export Flights (Tab) »."};
+ if(REQ.some(k=>I[k]<0))return{err:"Ce fichier n'est pas reconnu : importe l'export LogTen « Export Flights (Tab) », un export FlightLog (.csv) ou ton logbook easyJet."};
  const out=[],sims=[];
  for(const r of rows.slice(1)){
   const g=k=>I[k]>=0?String(r[I[k]]??'').trim():'';
@@ -153,6 +153,32 @@ function parseExport(text){
  sims.sort((a,b)=>a.d.localeCompare(b.d));
  return{flights:out,sims,me,tinfo,cols:Object.keys(COLS).filter(k=>I[k]>=0)};
 }
+/* FlightLog app export (CSV, one header line starting Date,Registration,Departure,Arrival): times in UTC,
+   no aircraft type, sessions in a simulator have a Sim Time and no airports, crew names stay out */
+const flHead=t=>/^\s*"?Date"?\s*,\s*"?Registration"?\s*,\s*"?Departure"?\s*,\s*"?Arrival"?\s*,\s*"?SchedOut"?/i.test(t.slice(0,300));
+function parseFlightLog(text){
+ const R=csvRows(text.replace(/^\ufeff/,'')).filter(r=>r.some(c=>String(c).trim()));if(R.length<2)return{err:'Le fichier semble vide.'};
+ const H=R[0].map(h=>h.trim().toLowerCase()),c=n=>H.indexOf(n.toLowerCase()),out=[],sims=[];
+ const ix={d:c('Date'),reg:c('Registration'),from:c('Departure'),to:c('Arrival'),sOut:c('SchedOut'),sIn:c('SchedIn'),out:c('Out'),in:c('In'),to_:c('Takeoff'),ldgD:c('Day Landing'),ldgN:c('Night Landing'),
+  block:c('Total Block'),air:c('Total Flight'),night:c('Night Time'),dist:c('Distance'),pax:c('Pax'),flt:c('Flight Number'),picT:c('PIC Time'),sim:c('Sim Time'),pic:c('PIC Name'),rem:c('Notes'),fn:c('Function')};
+ if(ix.d<0||ix.block<0)return{err:'Ce fichier FlightLog est incomplet.'};
+ for(const row of R.slice(1)){const g=k=>ix[k]>=0?String(row[ix[k]]??'').trim():'';
+  const d=(g('d').match(/^\d{4}-\d{2}-\d{2}/)||[])[0];if(!d)continue;
+  let from=g('from').toUpperCase(),to=g('to').toUpperCase();const fl=g('flt').trim(),rem=g('rem').replace(/\s*\n\s*/g,' · ').slice(0,300);
+  const simMin=pDur(g('sim'));
+  if(simMin&&!from&&!to){sims.push({d,min:simMin,type:'',dev:g('reg').toUpperCase(),ins:'',rem:[fl,rem].filter(Boolean).join(' · ').slice(0,200)});continue}
+  const min=pDur(g('block'))||pDur(g('air'));if(!min)continue;if(!from&&!to)continue;if(!to)to=from;if(!from)from=to;
+  const fn0=g('fn').toUpperCase(),o=pClock(g('out')),i=pClock(g('in')),nTo=pInt(g('to_')),ldgD=pInt(g('ldgD')),ldgN=pInt(g('ldgN'));
+  /* PF from the function column (PICus or PIC = pilot flying, SIC = pilot monitoring), else from takeoffs and landings */
+  const pf=/^(PICUS|PIC|DUAL)$/.test(fn0)?1:fn0==='SIC'?0:(nTo||ldgD||ldgN?1:0);
+  /* takeoffs are not split day/night in FlightLog: by the time of departure */
+  const tn=nTo&&o!=null&&i!=null?tlNight(1,d,o,i,from,to,null).toN:0;
+  out.push({d,from,to,min,night:pDur(g('night')),type:'',reg:g('reg').toUpperCase(),pic:/^self$/i.test(g('pic'))?'':tcaseName(g('pic')),
+   flt:/^[A-Z0-9]{2,3}\d{1,5}[A-Z]?$/i.test(fl)?fl.toUpperCase():'',toD:tn?0:nTo,toN:tn?nTo:0,ldgD,ldgN,pax:pInt(g('pax')),dist:pNum(g('dist')),
+   out:o,in:i,sOut:pClock(g('sOut')),sIn:pClock(g('sIn')),pf,rem,p1us:fn0==='PICUS'?(pDur(g('picT'))||min):0})}
+ if(!out.length&&!sims.length)return{err:'Aucun vol avec un temps de vol dans ce fichier.'};
+ out.sort((a,b)=>a.d.localeCompare(b.d)||(a.out??0)-(b.out??0));out.forEach((f,k)=>f.id=k);sims.sort((a,b)=>a.d.localeCompare(b.d));
+ return{flights:out,sims,tinfo:{},cols:['date','from','to','flt','pic','sOut','out','sIn','in','dist','total','night','toD','toN','ldgD','ldgN','pf','pax','reg','rem','p1us'],src:'flightlog'}}
 /* easyJet crew portal logbook (CSV « Pilot Logbook »): fewer details, times in UTC, one period at a time */
 const EZY_TYPE=t=>{t=String(t||'').trim().toUpperCase();return/^3(19|20|21)$/.test(t)?'A'+t:/^(20N|32N)$/.test(t)?'A20N':/^(21N|32Q)$/.test(t)?'A21N':/^(19N|31N)$/.test(t)?'A19N':t};
 const tcaseName=n=>String(n||'').replace(/\*+/g,'').trim().toLowerCase().replace(/(^|[\s'-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
@@ -191,6 +217,7 @@ async function readImport(file){
  const txt=new TextDecoder(u16b?'utf-16be':u16?'utf-16le':'utf-8').decode(buf).replace(/^\ufeff/,'');
  if(/Personal Crew Schedule Report/i.test(txt.slice(0,400)))return{kind:'roster',pages:rosterCsvPages(txt)};
  const ez=(/Pilot Logbook/i.test(txt.slice(0,400))||ezyHead(txt.replace(/^\ufeff/,'')))?parseEzy(txt):null;if(ez)return{kind:'log',r:ez};
+ if(flHead(txt))return{kind:'log',r:parseFlightLog(txt)};
  return{kind:'log',r:parseExport(txt)}}
 function csvRows(text,d=','){const out=[];let row=[],cur='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}else if(c==='"')q=true;else if(c===d){row.push(cur);cur=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cur);out.push(row);row=[];cur=''}else cur+=c}if(cur||row.length){row.push(cur);out.push(row)}return out}
 function flightPrefix(){if(myAirline())return myAirline()[0];const t=tally([...S.flights,...(S.plan?.items||[])].map(f=>(String(f.flt||'').toUpperCase().match(/^([A-Z]{2,3}|[A-Z]\d|\d[A-Z])(?=\d)/)||[])[1]).filter(Boolean),x=>x);return t[0]?.[0]||'U2'}
@@ -1139,7 +1166,7 @@ function viewImport(){
  <div style="height:220px;margin:0 -20px;position:relative">${mapSVG([['LIRN','EGKK',6],['LIRN','LFPO',4],['LIRN','LICJ',8],['LIRN','LGAV',3],['LIRN','EHAM',2],['LIRN','LSZB',2]],{W:390,H:220,pad:30,base:'LIRN'})}<div style="position:absolute;inset:0;background:linear-gradient(180deg,var(--bg),transparent 30%,transparent 70%,var(--bg))"></div></div>
  <div><h1 class="h1" style="font-size:36px">Ton logbook,<br>enfin vivant.</h1><p style="margin:10px 0 0;color:var(--ink2);font-size:16px">Dépose l'export de LogTen : carte de tes vols, stats, succès, souvenirs. Tout reste sur ton téléphone.</p></div>
  <label class="card" id="drop" tabindex="0" style="display:flex;gap:14px;align-items:center;padding:18px;border:1.5px dashed var(--bd);cursor:pointer">
-  ${ico('upload',28,'var(--acc)')}<span><b style="display:block">Importer mon export LogTen</b><span class="k">Fichier « Export Flights (Tab) » en .txt</span></span>
+  ${ico('upload',28,'var(--acc)')}<span><b style="display:block">Importer mon logbook</b><span class="k">LogTen « Export Flights (Tab) », FlightLog (.csv) ou logbook easyJet</span></span>
   <input type="file" id="file" accept=".txt,.tsv,.csv,.pdf,text/plain,text/csv,application/pdf" hidden></label>
  <p class="k" id="imperr" role="alert" style="color:var(--amb)"></p>
  <button type="button" data-sact="followonly" class="card" style="width:100%;border:0;text-align:left;display:flex;gap:14px;align-items:center;padding:18px">${ico('people',28,'var(--acc)')}<span style="flex:1"><b style="display:block">Je veux suivre un pilote</b><span class="k">Pour la famille et les amis : pas besoin de logbook</span></span>${ico('chev',16,'var(--mute)')}</button>
@@ -2054,7 +2081,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='213';
+const APP_V='214';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
@@ -2427,7 +2454,7 @@ async function importLog(r,fname){
     S.plan={...P,items:I.sort((a,b)=>a.dep-b.dep)};store.set('logbook.plan',S.plan)}
    S.sims=r.ezy?[...(S.sims||[]).filter(x=>!inR(x)),...r.sims].sort((a,b)=>a.d.localeCompare(b.d)):(r.sims||[]);
    {const D=new Set(S.meta?.del||[]);r.flights=r.flights.filter(x=>!D.has(delKey(x)))}
-   S.flights=[...r.flights,...keep];reindex();S.meta={at:ymd(new Date()),file:fname,src:r.ezy?'easyjet':'logten',cols:r.ezy&&S.meta?.cols?[...new Set([...S.meta.cols,...r.cols])]:r.cols,me:r.me||S.meta?.me,excl:S.meta?.excl,del:S.meta?.del,pdel:S.meta?.pdel,lightAsked:S.meta?.lightAsked,tinfo:{...(S.meta?.tinfo||{}),...(r.tinfo||{})}};S.sheet=null;S.lightShown=false;S.tab='home';S.flight=null;S.mapSel=null;
+   S.flights=[...r.flights,...keep];reindex();S.meta={at:ymd(new Date()),file:fname,src:r.src||(r.ezy?'easyjet':'logten'),cols:r.ezy&&S.meta?.cols?[...new Set([...S.meta.cols,...r.cols])]:r.cols,me:r.me||S.meta?.me,excl:S.meta?.excl,del:S.meta?.del,pdel:S.meta?.pdel,lightAsked:S.meta?.lightAsked,tinfo:{...(S.meta?.tinfo||{}),...(r.tinfo||{})}};S.sheet=null;S.lightShown=false;S.tab='home';S.flight=null;S.mapSel=null;
    store.set('flytrack.mode','pilot');if(!save())console.warn('stockage indisponible');render();window.scrollTo(0,0)}
 /* files shared to FlyTrack from another app (eCrew, Mail, Fichiers…): "Ouvrir dans FlyTrack" */
 function flash(msg,bad){const el=document.createElement('div');el.setAttribute('role','status');el.textContent=msg;
