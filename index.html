@@ -159,8 +159,12 @@ const flHead=t=>/^\s*"?Date"?\s*,\s*"?Registration"?\s*,\s*"?Departure"?\s*,\s*"
 function parseFlightLog(text){
  const R=csvRows(text.replace(/^\ufeff/,'')).filter(r=>r.some(c=>String(c).trim()));if(R.length<2)return{err:'Le fichier semble vide.'};
  const H=R[0].map(h=>h.trim().toLowerCase()),c=n=>H.indexOf(n.toLowerCase()),out=[],sims=[];
+ /* commander: the PIC Name column; "Self" is the pilot himself; empty, the CP line of the Crew column (only the
+   captain is kept, never the rest of the crew nor staff numbers) */
+ const cpOf=t=>{const m=String(t||'').split(/\n/).map(x=>x.trim()).find(x=>/^CP - (?!PAX)/.test(x));return m?m.replace(/^CP - (\d+ - )?/,'').replace(/\(.*$/,'').replace(/\*+/g,'').trim():''};
+ const me=(typeof pname==='function'&&pname())||S.meta?.me||'';
  const ix={d:c('Date'),reg:c('Registration'),from:c('Departure'),to:c('Arrival'),sOut:c('SchedOut'),sIn:c('SchedIn'),out:c('Out'),in:c('In'),to_:c('Takeoff'),ldgD:c('Day Landing'),ldgN:c('Night Landing'),
-  block:c('Total Block'),air:c('Total Flight'),night:c('Night Time'),dist:c('Distance'),pax:c('Pax'),flt:c('Flight Number'),picT:c('PIC Time'),sim:c('Sim Time'),pic:c('PIC Name'),rem:c('Notes'),fn:c('Function')};
+  block:c('Total Block'),air:c('Total Flight'),night:c('Night Time'),dist:c('Distance'),pax:c('Pax'),flt:c('Flight Number'),picT:c('PIC Time'),sim:c('Sim Time'),pic:c('PIC Name'),rem:c('Notes'),fn:c('Function'),crew:c('Crew')};
  if(ix.d<0||ix.block<0)return{err:'Ce fichier FlightLog est incomplet.'};
  for(const row of R.slice(1)){const g=k=>ix[k]>=0?String(row[ix[k]]??'').trim():'';
   const d=(g('d').match(/^\d{4}-\d{2}-\d{2}/)||[])[0];if(!d)continue;
@@ -173,7 +177,7 @@ function parseFlightLog(text){
   const pf=/^(PICUS|PIC|DUAL)$/.test(fn0)?1:fn0==='SIC'?0:(nTo||ldgD||ldgN?1:0);
   /* takeoffs are not split day/night in FlightLog: by the time of departure */
   const tn=nTo&&o!=null&&i!=null?tlNight(1,d,o,i,from,to,null).toN:0;
-  out.push({d,from,to,min,night:pDur(g('night')),type:'',reg:g('reg').toUpperCase(),pic:/^self$/i.test(g('pic'))?'':tcaseName(g('pic')),
+  out.push({d,from,to,min,night:pDur(g('night')),type:'',reg:g('reg').toUpperCase(),pic:/^self$/i.test(g('pic'))?me:g('pic')?tcaseName(g('pic')):tcaseName(cpOf(ix.crew>=0?row[ix.crew]:'')),
    flt:/^[A-Z0-9]{2,3}\d{1,5}[A-Z]?$/i.test(fl)?fl.toUpperCase():'',toD:tn?0:nTo,toN:tn?nTo:0,ldgD,ldgN,pax:pInt(g('pax')),dist:pNum(g('dist')),
    out:o,in:i,sOut:pClock(g('sOut')),sIn:pClock(g('sIn')),pf,rem,p1us:fn0==='PICUS'?(pDur(g('picT'))||min):0})}
  if(!out.length&&!sims.length)return{err:'Aucun vol avec un temps de vol dans ce fichier.'};
@@ -2147,7 +2151,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='219';
+const APP_V='220';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
