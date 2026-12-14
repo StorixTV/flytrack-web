@@ -951,8 +951,43 @@ async function readRosterItems(buf,pdfjs){
  const doc=await pdfjs.getDocument({data:buf}).promise,pages=[];
  for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),tc=await pg.getTextContent();pages.push(tc.items.filter(i=>i.str.trim()).map(i=>({x:i.transform[4],y:i.transform[5],s:i.str.trim()})))}
  return pages}
-function parseRoster(pages,{prefix='U2',tzOf=()=>null}={}){
- const all=pages.flat(),head=all.find(i=>/\b[A-Z]{3}-(FO|CP|SO|CPT|SFO)-\d+/.test(i.s));
+/* roster exported "horizontally": one column per day, duties stacked under the date. Read each column as a
+   sequence (flight number, departure, airports, arrival, [type]) and rebuild the vertical layout parseRoster reads.
+   A leg that runs past the bottom of its column (diversion arrows) continues at the top of the next one. */
+function horizRoster(pages){
+ const p1=pages[0]||[],hd=p1.filter(i=>/^\d{2}\/\d{2}$/.test(i.s));if(hd.length<7)return null;
+ const hy=hd[0].y,cols=hd.filter(i=>Math.abs(i.y-hy)<3).sort((a,b)=>a.x-b.x);if(cols.length<7)return null;
+ const per=(p1.find(i=>/\d{2}\/\d{2}\/\d{4}\s*-\s*\d{2}\/\d{2}\/\d{4}/.test(i.s))?.s.match(/(\d{2})\/(\d{2})\/(\d{4})/))||null,m0=per?+per[2]:null,y0=per?+per[3]:new Date().getUTCFullYear();
+ const statY=Math.max(-1e9,...p1.filter(i=>i.x<25&&/^[FD]$/.test(i.s)).map(i=>i.y));
+ const W=(cols.at(-1).x-cols[0].x)/(cols.length-1),colOf=i=>{let b=0;for(let k=1;k<cols.length;k++)if(Math.abs(cols[k].x+3-i.x)<Math.abs(cols[b].x+3-i.x))b=k;return Math.abs(cols[b].x+3-i.x)<W*.75?b:-1};
+ const T=cols.map(()=>[]);for(const i of p1){if(i.y>=hy-12||i.y<=statY+4)continue;const c=colOf(i);if(c>=0)T[c].push(i)}
+ T.forEach(t=>t.sort((a,b)=>b.y-a.y));
+ const isT=s=>/^[AE]?\d{2}:\d{2}$/.test(s),isAp=s=>/^\*?[A-Z]{3}$/.test(s),isF=s=>/^(EJU|EZY|EZS|U2|DS)\s?\d+[A-Z]?$/.test(s),isCode=s=>/^[A-Z][A-Z0-9\/]{1,7}$/.test(s)&&!isAp(s);
+ const crew={};for(const pg of pages.slice(1)){const ds=pg.filter(i=>i.x<60&&/^\d{2}\/\d{2}\/\d{4}$/.test(i.s));
+  for(const d of ds){const du=pg.find(i=>i.x>=60&&i.x<160&&Math.abs(i.y-d.y)<3),tx=pg.filter(i=>i.x>=160&&Math.abs(i.y-d.y)<8).sort((a,b)=>b.y-a.y||a.x-b.x).map(i=>i.s).join(' ');
+   const cp=tx.split('|').map(x=>x.trim()).find(x=>/^CP - (?!PAX)/.test(x));if(du&&cp)crew[d.s+'|'+du.s]=cp}}
+ const out=[];let Y=20000;
+ cols.forEach((c,k)=>{const [dd,mm]=c.s.split('/').map(Number),yy=m0&&mm<m0?y0+1:y0,ds=`${String(dd).padStart(2,'0')}/${String(mm).padStart(2,'0')}/${yy}`;
+  const t=T[k].map(i=>i.s).filter(s=>s!=='→'&&s!=='↓'),legs=[];
+  for(let j=0;j<t.length;j++){const s=t[j];
+   if(isF(s)){let n=j+1;const dep=isT(t[n])?t[n++]:null;const ap=[];while(n<t.length&&isAp(t[n]))ap.push(t[n++]);
+    /* the leg continues in the next column (diversion arrows push it there) */
+    if(dep&&(n>=t.length||!isT(t[n]))&&T[k+1]){const nx=T[k+1].map(i=>i.s).filter(x=>x!=='→'&&x!=='↓');let m=0;while(m<nx.length&&isAp(nx[m]))ap.push(nx[m++]);
+     if(isT(nx[m])){const arr=nx[m++],ty=/^\[\w+\]$/.test(nx[m]||'')?nx[m++]:'';T[k+1]=T[k+1].filter(i=>i.s!=='→'&&i.s!=='↓').slice(m);legs.push({du:s+(ty?' '+ty:''),rt:ap.length>=2?ap[0]+' - '+ap.at(-1):'',tm:dep+' - '+arr});j=n-1;continue}}
+    if(!dep||ap.length<2||!isT(t[n]))continue;const arr=t[n++],ty=/^\[\w+\]$/.test(t[n]||'')?t[n++]:'';
+    legs.push({du:s+(ty?' '+ty:''),rt:ap[0]+' - '+ap.at(-1),tm:dep+' - '+arr});j=n-1}
+   else if(isCode(s)){/* duty code, sometimes followed by a number (OWNA3 576: positioning on another airline) */
+    const k0=/^\d{1,5}$/.test(t[j+1]||'')?j+2:j+1;if(!isT(t[k0]))continue;let n=k0+1;const ap=[];while(n<t.length&&isAp(t[n]))ap.push(t[n++]);if(!isT(t[n]))continue;
+    legs.push({du:s,rt:ap.length>=2?ap[0]+' - '+ap.at(-1):'',tm:t[k0]+' - '+t[n]});j=n}}
+  if(!legs.length)return;
+  out.push({x:20,y:Y,s:ds});
+  const cp=legs.map(l=>crew[ds+'|'+l.du.split(' ')[0]]).find(Boolean);if(cp)out.push({x:620,y:Y,s:cp});
+  legs.forEach((l,n)=>{const y=Y-2-n*10;out.push({x:100,y,s:l.du});if(l.rt)out.push({x:200,y,s:l.rt});out.push({x:350,y,s:l.tm})});
+  Y-=60+legs.length*10});
+ return out}
+function parseRoster(pages0,{prefix='U2',tzOf=()=>null}={}){
+ const pages=(()=>{const h=horizRoster(pages0);return h?[h]:pages0})();
+ const all=pages0.flat(),head=all.find(i=>/\b[A-Z]{3}-(FO|CP|SO|CPT|SFO)-\d+/.test(i.s));
  if(!all.some(i=>/Personal Crew Schedule Report/i.test(i.s)))return{err:'Ce PDF n’est pas un « Personal Crew Schedule Report ».'};
  const baseIata=head?.s.match(/\b([A-Z]{3})-(?:FO|CP|SO|CPT|SFO)-/)?.[1]||null,devTz=Intl.DateTimeFormat().resolvedOptions().timeZone;
  /* which clock the report uses: "All times in UTC", "in Local Base", or local time at each airport */
@@ -2081,7 +2116,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='214';
+const APP_V='215';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
