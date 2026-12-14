@@ -945,16 +945,17 @@ function parseRoster(pages,{prefix='U2',tzOf=()=>null}={}){
    const pic=cp?tcase(cp.s.replace(/^CP - \d+ - /,'').replace(/\*+$/,'').trim()):'';
    for(const du of items.filter(i=>inB(i)&&i.x>=70&&i.x<150&&/^(EJU|EZY|EZS|U2|DS)\s?\d+/.test(i.s))){
     const rt=row(du,150,260),tm=row(du,320,430);if(!rt||!tm)continue;
-    const r=rt.s.match(/^(\*?)([A-Z]{3})\s*-\s*([A-Z]{3})/),t=tm.s.match(/(A?)(\d{2}):(\d{2})(⁺¹)?\s*-\s*(A?)(\d{2}):(\d{2})(⁺¹)?/);if(!r||!t)continue;
+    const r=rt.s.match(/^(\*?)([A-Z]{3})\s*-\s*([A-Z]{3})/),t=tm.s.match(/([AE]?)(\d{2}):(\d{2})(⁺¹)?\s*-\s*([AE]?)(\d{2}):(\d{2})(⁺¹)?/);if(!r||!t)continue;
     const num=du.s.match(/\d+/)[0],ty=(du.s.match(/\[(\w+)\]/)||[])[1];
     const utc=(h,mi,plus,z)=>{const off=tzOff(yy,mm,dd,+h,+mi,z);return Date.UTC(yy,mm-1,dd+(plus?1:0),+h,+mi)+off*6e4};
     const dep=utc(t[2],t[3],t[4],tzAt(r[2]));let arr=utc(t[6],t[7],t[8],tzAt(r[3]));if(!t[8]&&arr<dep)arr+=864e5;
     const dU=new Date(dep),aU=new Date(arr),mOf=x=>x.getUTCHours()*60+x.getUTCMinutes();
     out.push({d:dU.toISOString().slice(0,10),flt:prefix+num,from:r[2],to:r[3],pos:!!r[1],type:RTYPE[ty]||(ty?'A'+ty:''),pic:r[1]?'':pic,
-     dep,arr,sOut:t[1]?null:mOf(dU),sIn:t[5]?null:mOf(aU),out:t[1]?mOf(dU):null,in:t[5]?mOf(aU):null})}
+     dep,arr,/* A = actual time, E = estimated (today's flights): an estimate stays a planned time */
+     sOut:t[1]==='A'?null:mOf(dU),sIn:t[5]==='A'?null:mOf(aU),out:t[1]==='A'?mOf(dU):null,in:t[5]==='A'?mOf(aU):null})}
    /* other duties with times: standby, taxi positioning, office or simulator; days off and rest days have no times and stay rest */
    for(const du of items.filter(i=>inB(i)&&i.x>=70&&i.x<150&&!/^(EJU|EZY|EZS|U2|DS)\s?\d+/.test(i.s)&&/^[A-Z][A-Z0-9\/]{1,7}$/.test(i.s))){
-    const tm=row(du,320,430),t=tm?.s.match(/(A?)(\d{2}):(\d{2})(⁺¹)?\s*-\s*(A?)(\d{2}):(\d{2})(⁺¹)?/);if(!t)continue;
+    const tm=row(du,320,430),t=tm?.s.match(/([AE]?)(\d{2}):(\d{2})(⁺¹)?\s*-\s*([AE]?)(\d{2}):(\d{2})(⁺¹)?/);if(!t)continue;
     const det=row(du,150,260)?.s||'',rm=det.match(/^\*?([A-Z]{3})\s*-\s*([A-Z]{3})/),desc=LEG[du.s]||(rm?'':det),from=rm?.[1]||baseIata,to=rm?.[2]||from;
     const kind=/stand.?by|reserve|astreinte/i.test(desc)||/SB/.test(du.s)?'sby':/^E\d+D\d+$/.test(du.s)||/simul|\bSIM|LPC|OPC|FFS|FSTD|\bLOE|\bTRE\b/i.test(desc+' '+du.s)?'sim':/^EBTG|ground ?school|\bcourse|\bCRM\b|\bSEP\b|safety|formation|classroom/i.test(desc+' '+du.s)?'train':/^TAXI|^BUS|^POS/.test(du.s)||(rm&&rm[1]!==rm[2])?'pos':'duty';
     const utc=(h,mi,plus,z)=>{const off=tzOff(yy,mm,dd,+h,+mi,z);return Date.UTC(yy,mm-1,dd+(plus?1:0),+h,+mi)+off*6e4};
@@ -2043,7 +2044,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='210';
+const APP_V='211';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
