@@ -290,7 +290,8 @@ function mapSVG(routes,o={}){
  const pts=[...new Set(routes.flatMap(r=>[r[0],r[1]]))].map(ap).filter(Boolean);
  if(!pts.length&&!(o.planes||[]).length)return'';
  const P0=pts.length?pts:(o.planes||[]).flatMap(p=>[p.from,p.to,p.ground]).map(ap).filter(Boolean);if(!P0.length)return'';const lat0=P0.reduce((a,c)=>a+c.lat,0)/P0.length,k=Math.cos(lat0*Math.PI/180);
- const xtra=[...(o.planes||[]).flatMap(p=>[p.from,p.to,p.ground]),...(o.extra||[])].map(ap).filter(Boolean);
+ /* an aircraft on the ground frames on its own position, not on the whole route it has not flown yet */
+ const xtra=[...[...(o.planes||[]).flatMap(p=>p.gtxt?[]:[p.from,p.to,p.ground]),...(o.extra||[])].map(ap).filter(Boolean),...(o.planes||[]).filter(p=>p.gtxt&&p.at).map(p=>({lat:+p.at.lat,lon:+p.at.lon}))];
  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const c of [...pts,...xtra,...(o.track||[]).map(p=>({lat:p[0],lon:p[1]}))]){const x=c.lon*k,y=-c.lat;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
  if(o.center&&ap(o.center)){const C=ap(o.center),cx=C.lon*k,cy=-C.lat;if(cx>=x0-1&&cx<=x1+1&&cy>=y0-1&&cy<=y1+1){const dx=Math.max(cx-x0,x1-cx),dy=Math.max(cy-y0,y1-cy);x0=cx-dx;x1=cx+dx;y0=cy-dy;y1=cy+dy}}
  const sc=Math.min((W-2*pad)/Math.max(x1-x0,2),(H-2*pad)/Math.max(y1-y0,2),o.maxScale||60);
@@ -365,7 +366,13 @@ const liveData=p=>{if(!p)return'';const deg=v=>String(Math.round(((+v%360)+360)%
   p.wd!=null&&p.ws!=null&&['Vent',deg(p.wd)+' / '+(A?nf(Math.round(p.ws))+' kt':nf(Math.round(p.ws*1.852/5)*5)+' km/h')],p.oat!=null&&['Température',sg(p.oat)+' °C']].filter(Boolean);
  return`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px">${D.map(([k,v])=>`<div style="min-width:0"><span class="k" style="font-size:12px">${k}</span><b style="display:block;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums">${v}</b></div>`).join('')}</div>`};
 const lastSig=f=>Math.max(1,Math.round((Date.now()-f.lp.at)/6e4));
-const planeOf=f=>{const p=livePos(f)||estPos(f);return{from:f.from,to:f.to,t:airFrac(f)??0,...(p?{at:p}:{}),...(f.lt?.length>1?{trail:f.lt}:{})}};
+/* the aircraft seen on the ground by ADS-B before its take-off (at the gate or taxiing), fresh position only: shown on the
+   maps, never added to the track (the server keeps airborne points only) */
+const gndPos=f=>{const p=f?.lp;return p&&p.ground&&p.at>Date.now()-10*6e4&&f.ai==null&&!f.cx&&!(f.lt?.length)?p:null};
+const gndTxt=p=>+p.gs>5?'roulage':'au parking';
+const planeOf=f=>{const g=gndPos(f);if(g)return{from:f.from,to:f.to,t:0,at:g,gtxt:gndTxt(g)};const p=livePos(f)||estPos(f);return{from:f.from,to:f.to,t:airFrac(f)??0,...(p?{at:p}:{}),...(f.lt?.length>1?{trail:f.lt}:{})}};
+/* a pilot not flying yet whose aircraft is already seen on the ground */
+const gndPlane=(st,label)=>{const f=st?.k!=='air'&&st?.next;return f&&gndPos(f)?{...planeOf(f),label:label?label+' · '+gndTxt(gndPos(f)):gndTxt(gndPos(f))}:null};
 const routesOf=F=>tally(F,f=>[f.from,f.to].sort().join('|')).map(([k,n])=>[...k.split('|'),n]);
 
 /* ---------- logbook health ---------- */
@@ -1116,8 +1123,9 @@ const myLeg=i=>withLive([{flt:i.flt||'',so:i.dep,si:i.arr,from:i.from,to:i.to,..
 const myInAir=(i,now=Date.now())=>{if(i.dep==null||i.arr==null)return false;const f=myLeg(i);return depT(f)<=now&&now<arrT(f)&&!f.cx};
 function myAirLeg(){const now=Date.now();for(const i of S.plan?.items||[])if(myInAir(i,now))return myLeg(i);return null}
 /* my flight (green route) plus the planes of pilots I follow that are flying now */
-const myPlanes=(lbl=true)=>{const P=[],m=myAirLeg(),t=m&&airFrac(m);if(m&&t!=null)P.push({from:m.from,to:m.to,t,label:lbl?m.flt||'':'',line:1});/* my own flight: estimated, I am offline in the air anyway */
- for(const f of (SO.following||[]).filter(f=>f.status==='accepted')){const st=friendState(f.pilot);if(st?.k==='air')P.push({...planeOf(st.f),label:firstOf(f.who),pid:f.pilot})}
+const myPlanes=(lbl=true)=>{const P=[],m=myAirLeg(),t=m&&airFrac(m);if(m&&gndPos(m))P.push({from:m.from,to:m.to,t:0,at:gndPos(m),gtxt:gndTxt(gndPos(m)),label:lbl?(m.flt?m.flt+' · ':'')+gndTxt(gndPos(m)):'',line:1});else if(m&&t!=null)P.push({from:m.from,to:m.to,t,label:lbl?m.flt||'':'',line:1});
+ if(!m){const now=Date.now();for(const i of S.plan?.items||[]){if(i.dep==null||Math.abs(i.dep-now)>12*36e5)continue;const L=myLeg(i),g=gndPos(L);if(g){P.push({from:L.from,to:L.to,t:0,at:g,gtxt:gndTxt(g),line:1,label:lbl?(L.flt?L.flt+' · ':'')+gndTxt(g):''});break}}}/* my own flight: estimated, I am offline in the air anyway */
+ for(const f of (SO.following||[]).filter(f=>f.status==='accepted')){const st=friendState(f.pilot);if(st?.k==='air')P.push({...planeOf(st.f),label:firstOf(f.who),pid:f.pilot});else{const g=gndPlane(st,lbl?firstOf(f.who):'');if(g)P.push({...g,pid:f.pilot})}}
  return P.length?P:null};
 let myLiveAt=0;
 /* flown legs still without block times: the server writes them into the shared planning after landing
@@ -1867,7 +1875,8 @@ function friendLine(id){const st=friendState(id);if(!st)return'';if(st.k==='air'
 function friendsMap(){
  const rt=[],P=[];
  for(const f of SO.following.filter(f=>f.status==='accepted')){const st=friendState(f.pilot);if(!st)continue;const label=firstOf(f.who);
-  if(st.k==='air'){rt.push([st.f.from,st.f.to,1]);P.push({...planeOf(st.f),label})}
+  if(st.k==='air'){rt.push([st.f.from,st.f.to,1]);P.push({...planeOf(st.f),label:planeOf(st.f).gtxt?label+' · '+planeOf(st.f).gtxt:label})}
+  else if(gndPlane(st,label)){rt.push([st.next.from,st.next.to,1]);P.push(gndPlane(st,label))}
   else if(st.at){rt.push([st.at,st.at,1]);P.push({ground:st.at,label})}}
  if(!P.length)return'';const n=P.filter(p=>!p.ground).length;
  return`<section class="sec"><h2>${n?`${n} en vol en ce moment`:'Où sont-ils ?'}</h2><div class="card" style="overflow:hidden;height:260px;position:relative"><div style="position:absolute;inset:0">${mapSVG(rt,{W:390,H:260,pad:50,planes:P.map(p=>({...p,pid:undefined}))})}</div>${fmapBtn}</div>${n?'<p class="k" style="font-size:12px">Positions estimées d’après les horaires des vols.</p>':''}</section>`}
@@ -1936,8 +1945,8 @@ function pilotNowBody(P){
   card=`<span class="k" style="font-weight:700;font-size:13px;${d==='sby'?'color:var(--acc)':''}">${DUTY[d]?.[0]||'Au sol'}</span>
   ${st.duty?`<p style="margin:4px 0 0"><b>${dutyName(st.duty)}</b> jusqu’à ${locT(st.duty.e,st.duty.t)} : ${dutyTxt(st.duty)}.</p>`:''}
   <h2 style="margin:4px 0 0;font:800 26px/1.1 var(--disp)">${st.at?esc(cityOf(st.at)):'Pas de vol en cours'}</h2>
-  ${n?`<p style="margin:8px 0 0">Prochain départ : <b>${dayL(depT(n)).toLowerCase()} à ${locT(depT(n),n.from)}</b>, de ${esc(cityOf(n.from))} vers ${esc(cityOf(n.to))}${n.pos?' (PAX)':''}.</p>${lateTxt(n)?`<p style="margin:4px 0 0">${lateTxt(n)}${lateMin(n)>5?` <span class="k">· prévu à ${locT(n.so,n.from)}</span>`:''}</p>`:''}`:'<p class="k" style="margin-top:8px">Pas de vol prévu dans les jours qui viennent.</p>'}
-  ${st.at?`<div style="height:200px;margin:12px -18px -18px;border-top:1px solid var(--line);position:relative;overflow:hidden"><div style="position:absolute;inset:0">${mapSVG([[st.at,st.at,1]],{W:390,H:200,pad:60,planes:[{ground:st.at,label:P.first}]})}</div>${fmapBtn}</div>`:''}`}
+  ${n?`<p style="margin:8px 0 0">Prochain départ${held(n)?'':` : <b>${dayL(depT(n)).toLowerCase()} à ${locT(depT(n),n.from)}</b>,`} de ${esc(cityOf(n.from))} vers ${esc(cityOf(n.to))}${n.pos?' (PAX)':''}.</p>${lateTxt(n)?`<p style="margin:4px 0 0">${lateTxt(n)}${lateMin(n)>5?` <span class="k">· prévu à ${locT(n.so,n.from)}</span>`:''}</p>`:''}`:'<p class="k" style="margin-top:8px">Pas de vol prévu dans les jours qui viennent.</p>'}
+  ${st.at?`<div style="height:200px;margin:12px -18px -18px;border-top:1px solid var(--line);position:relative;overflow:hidden"><div style="position:absolute;inset:0">${mapSVG([[st.at,st.at,1]],{W:390,H:200,pad:60,planes:[gndPlane(st,P.first)||{ground:st.at,label:P.first}]})}</div>${fmapBtn}</div>`:''}`}
  const today=ymd(new Date()),T=fl.map((f,i)=>({...f,i})).filter(f=>locDay(depT(f),f.from)===today||(depT(f)<=now&&now<arrT(f)));
  return`<section class="card" style="padding:18px;display:flex;flex-direction:column;gap:4px;overflow:hidden">${card}</section>
  ${T.length?`<section class="sec"><h2>Aujourd’hui <small>${T.length} vol${T.length>1?'s':''}</small></h2><div class="card" style="padding:0 16px">${T.map(f=>flightLine(f,now)).join('')}</div></section>`:''}
@@ -2167,7 +2176,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='226';
+const APP_V='227';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
@@ -2372,15 +2381,16 @@ function viewHistMap(){const sh=SO.share;if(!sh?.history?.length){S.page=null;re
  const F=sh.history.map((r,i)=>({d:r[0],from:r[1],to:r[2],min:r[3]||0,flt:r[4]||'',hi:i,type:r[7]||'',reg:r[8]||'',night:r[9]||0}));
  const f=SO.following.find(x=>x.pilot===SO.pilot),first=firstOf(f?.who||{})||'Son';
  const st=pilotStatus(withLive(sh.flights,SO.live),sh.duties);
- return viewMap(F,{other:1,base:sh.stats?.base||null,title:'Carte de '+first,planes:st?.k==='air'?[{...planeOf(st.f),label:first}]:null})}
+ return viewMap(F,{other:1,base:sh.stats?.base||null,title:'Carte de '+first,planes:st?.k==='air'?[{...planeOf(st.f),label:planeOf(st.f).gtxt?first+' · '+planeOf(st.f).gtxt:first}]:gndPlane(st,first)?[gndPlane(st,first)]:null})}
 const mapHint=`<span aria-hidden="true" style="position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:11px;border:1px solid var(--bd);background:var(--surf);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgb(0 0 0 / .18);pointer-events:none">${ico('expand',16,'var(--ink)')}</span>`;
 const fmapBtn=`<button type="button" data-sact="fmap" aria-label="Voir la carte en plein écran" style="position:absolute;inset:0;z-index:3;border:0;padding:0;background:transparent;cursor:pointer">${mapHint}</button>`;
 function viewFollowerMap(){
  const P=[],rt=[];let info='';const now=Date.now();
  for(const f of SO.following.filter(f=>f.status==='accepted')){
   const st=f.pilot===SO.pilot&&SO.share?pilotStatus(withLive(SO.share.flights,SO.live),SO.share.duties):friendState(f.pilot);if(!st)continue;const label=firstOf(f.who);
-  if(st.k==='air'){rt.push([st.f.from,st.f.to,1]);P.push({...planeOf(st.f),label,pid:f.pilot});const lp=livePos(st.f);
+  if(st.k==='air'){rt.push([st.f.from,st.f.to,1]);const pl=planeOf(st.f);P.push({...pl,label:pl.gtxt?label+' · '+pl.gtxt:label,pid:f.pilot});const lp=livePos(st.f);
    info+=`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)"><span class="live"></span><span style="flex:1;min-width:0"><b style="display:block;font-weight:700">${esc(label)} · ${esc(cityOf(st.f.from))} → ${esc(cityOf(st.f.to))}</b><span class="k" style="font-size:12px">${lp?'position réelle':estPos(st.f)?`position estimée · dernier signal il y a ${lastSig(st.f)} min`:'position estimée'} · arrivée ${locT(arrT(st.f),st.f.to)}</span></span></div>${lp?`<div style="padding:4px 0 10px">${liveData(lp)}</div>`:''}`}
+  else if(gndPlane(st,label)){rt.push([st.next.from,st.next.to,1]);P.push({...gndPlane(st,label),pid:f.pilot})}
   else if(st.at){rt.push([st.at,st.at,1]);P.push({ground:st.at,label})}}
  const nAir=P.filter(p=>!p.ground).length;
  return`<div style="position:fixed;inset:0;left:50%;transform:translateX(-50%);width:100%;max-width:440px;z-index:20;background:var(--bg)">
