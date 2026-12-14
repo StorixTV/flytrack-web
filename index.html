@@ -811,7 +811,9 @@ function bindRegSug(){
   const hit=all.filter(x=>{const n=nd(x.r),suf=x.r.includes('-')?nd(x.r.split('-').slice(1).join('')):'';return n!==q&&(n.startsWith(q)||suf.startsWith(q)||n.includes(q))}).slice(0,6);
   if(!hit.length){box.style.display='none';return}
   box.innerHTML=hit.map(x=>`<button type="button" data-regpick="${esc(x.r)}" data-regtype="${esc(x.t||'')}" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:12px 14px;min-height:46px;display:flex;justify-content:space-between;gap:10px;color:var(--ink)"><span class="mono" style="font-weight:700;white-space:nowrap">${esc(x.r)}</span><span class="k" style="font-size:12px;white-space:nowrap">${esc(x.t||'')} · ${x.c} vol${x.c>1?'s':''}</span></button>`).join('');box.style.display='block'};
- inp.addEventListener('input',show);inp.addEventListener('focus',show);
+ /* a registration already flown fills its aircraft type: typed in full, picked, or prefilled */
+ const fillType=()=>{const k=nd(inp.value.trim().toUpperCase()),x=k&&all.find(x=>nd(x.r)===k),ty=$('#af-type');if(x?.t&&ty&&ty.value!==x.t){ty.value=x.t;ty.dispatchEvent(new Event('change',{bubbles:true}))}};
+ inp.addEventListener('input',()=>{show();fillType()});inp.addEventListener('change',fillType);fillType();inp.addEventListener('focus',show);
  inp.addEventListener('blur',()=>setTimeout(()=>box.style.display='none',180));
  box.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-regpick]');if(!b)return;e.preventDefault();inp.value=b.dataset.regpick;box.style.display='none';
   const ty=$('#af-type');if(ty&&b.dataset.regtype)ty.value=b.dataset.regtype;inp.dispatchEvent(new Event('change',{bubbles:true}))});
@@ -854,7 +856,7 @@ function saveDraft(){
  if(!old&&inn==null){/* no on-block yet: still a planned (or in-progress) flight, like the roster; it is completed when the on-block comes */
   const from=icao(D.from),to=icao(D.to),d0=Date.UTC(+D.d.slice(0,4),+D.d.slice(5,7)-1,+D.d.slice(8,10)),so=clk(D.sOut),si=clk(D.sIn);
   const dep=d0+(so??0)*6e4;let arr=si!=null?d0+si*6e4:dep+Math.round(gcNM(from,to)/7+25)*6e4;if(arr<=dep)arr+=864e5;
-  const it={d:D.d,flt:D.flt.toUpperCase(),from,to,pos:false,type:D.type.toUpperCase(),pic:D.pic,dep,arr,sOut:so,sIn:si,out:out??null,in:null,reg:D.reg.toUpperCase()||undefined,manual:1};
+  const it={d:D.d,flt:D.flt.toUpperCase(),from,to,pos:false,type:D.type.toUpperCase(),pic:D.pic,dep,arr,sOut:so,sIn:si,out:out??null,in:null,reg:D.reg.toUpperCase()||undefined,manual:1,pf:D.pf==null?undefined:(D.pf?1:0),pax:parseInt(D.pax)||undefined,rem:D.rem||undefined};for(const k in it)if(it[k]===undefined)delete it[k];
   S.plan=S.plan||{at:ymd(new Date()),items:[]};const I=S.plan.items;let j=D.pk!=null&&D.pk>=0&&I[D.pk]?D.pk:I.findIndex(x=>x.d===it.d&&x.from===it.from&&x.to===it.to&&(!it.flt||!x.flt||x.flt===it.flt));
   S.plan.items=(j>=0?I.map((x,n)=>n===j?{...x,...it,pos:x.pos,manual:x.manual}:x):[...I,it]).sort((a,b)=>a.dep-b.dep);store.set('logbook.plan',S.plan);try{autoShare();cloudDirty()}catch(e){}
   S.draft=null;S.page=null;S.tab='flights';render();window.scrollTo(0,0);scrollToFlown();return}
@@ -984,8 +986,12 @@ async function importRoster(file,pages){
    const pv=prev.find(x=>x.d===i.d&&x.from===i.from&&x.to===i.to&&x.sOut!=null)||prev.find(x=>x.d===i.d&&x.flt&&x.flt===i.flt&&x.from===i.from&&x.sOut!=null);
    const min=((i.in-i.out)%1440+1440)%1440;if(!min||min>20*60)continue;
    S.flights.push({key:ltKey(pv||i),local:1,auto:1,d:i.d,flt:i.flt||'',from:i.from,to:i.to,min,night:nightMin(i.d,i.out,i.in,i.from,i.to),type:i.type||'',reg:i.reg||pv?.reg||'',pic:i.pic||'',
-    out:i.out,in:i.in,sOut:pv?.sOut??i0.sOut??null,sIn:pv?.sIn??i0.sIn??null,pf:null,toD:0,toN:0,ldgD:0,ldgN:0,pax:0,dist:gcNM(i.from,i.to),rem:'',p1us:0});auto++}
+    out:i.out,in:i.in,sOut:pv?.sOut??i0.sOut??null,sIn:pv?.sIn??i0.sIn??null,dist:gcNM(i.from,i.to),...mineOf({...i,pf:pv?.pf,pax:pv?.pax,rem:pv?.rem},min)});auto++}
   if(auto){reindex();save()}}
+ {const prev=S.plan?.items||[];r.items=r.items.map(i=>{const pv=prev.find(x=>x.d===i.d&&x.from===i.from&&x.to===i.to);if(!pv)return i;
+   /* a new import keeps what was noted on the same leg: PF/PM, passengers, remarks, registration, times already received */
+   const k={};for(const f of ['pf','pax','rem','reg','fa'])if(pv[f]!=null&&pv[f]!==''&&(i[f]==null||i[f]===''))k[f]=pv[f];
+   if(i.out==null&&pv.out!=null)k.out=pv.out;if(i.in==null&&pv.in!=null)k.in=pv.in;return{...i,...k}})}
  S.plan={at:ymd(new Date()),items:[...old,...r.items].sort((a,b)=>a.dep-b.dep),duties:[...oldD,...r.duties].sort((a,b)=>a.start-b.start)};store.set('logbook.plan',S.plan);try{autoShare();cloudDirty()}catch(e){}
  return{n:r.items.filter(i=>!i.pos).length,ns:r.duties.filter(u=>u.kind==='sby').length,zone:r.zone,auto}}
 const isLogged=i=>S.flights.some(f=>f.d===i.d&&f.from===i.from&&f.to===i.to);
@@ -1020,10 +1026,14 @@ function liveFill(rows,shf){const M=new Map();for(const x of shf||[])if(x&&x.flt
   if(i.out==null&&L.ao){i.out=mn(L.ao,i.d);i.fa=1;ch=1}if(i.in==null&&L.ai&&i.out!=null){i.in=mn(L.ai,i.d);i.fa=1;ch=1}}
  if(ch){store.set('logbook.plan',S.plan);if(autoLogPlan()){save();setTimeout(()=>pullMyTracks(1),500)}}return ch}
 /* planned legs that now have real block times become logbook flights, to complete (PF/PM) */
+/* what the pilot already noted on a planned flight (PF/PM, passengers, remarks, before or during the flight):
+   it goes with the flight into the logbook instead of being asked again */
+const mineOf=(i,min)=>i.pf==null?{pf:null,toD:0,toN:0,ldgD:0,ldgN:0,pax:i.pax||0,rem:i.rem||'',p1us:0}
+ :{pf:i.pf,...tlNight(i.pf,i.d,i.out,i.in,i.from,i.to,null),pax:i.pax||0,rem:i.rem||'',p1us:myRank()!=='CP'&&i.pf&&store.get('flytrack.pfp1us')!==false?min:0};
 function autoLogPlan(){const now=Date.now();let n=0;
  for(const i of S.plan?.items||[]){if(i.pos||i.out==null||i.in==null||i.dep>now||isLogged(i))continue;const min=((i.in-i.out)%1440+1440)%1440;if(!min||min>20*60)continue;
   S.flights.push({key:ltKey(i),local:1,auto:1,d:i.d,flt:i.flt||'',from:i.from,to:i.to,min,night:nightMin(i.d,i.out,i.in,i.from,i.to),type:i.type||'',reg:i.reg||'',pic:i.pic||'',
-   out:i.out,in:i.in,sOut:i.sOut??null,sIn:i.sIn??null,pf:null,toD:0,toN:0,ldgD:0,ldgN:0,pax:0,dist:gcNM(i.from,i.to),rem:'',p1us:0});n++}
+   out:i.out,in:i.in,sOut:i.sOut??null,sIn:i.sIn??null,dist:gcNM(i.from,i.to),...mineOf(i,min)});n++}
  if(n){S.flights.sort((a,b)=>a.d.localeCompare(b.d)||(a.out??0)-(b.out??0));reindex()}return n}
 /* tracks the server fetched after landing, for flights completed automatically */
 let myTrkAt=0;
@@ -1056,7 +1066,7 @@ function sheetPlan(){
 /* the leg before, same day, landing where this one starts: usually the same aircraft (editable in the form) */
 const prevReg=i=>{const c=[...S.flights.filter(f=>f.d===i.d&&f.to===i.from&&f.reg).map(f=>({r:f.reg,t:f.in??f.out??0})),...(S.plan?.items||[]).filter(x=>x!==i&&x.d===i.d&&x.to===i.from&&x.reg&&x.dep<i.dep).map(x=>({r:x.reg,t:x.in??x.sIn??0}))];
  c.sort((a,b)=>b.t-a.t);return c[0]?.r||''};
-const draftFromPlan=i=>({...newDraft(),ltk:ltKey(i),pk:S.plan?.items?.indexOf(i),d:i.d,flt:i.flt,from:codeIn(i.from),to:codeIn(i.to),type:i.type||newDraft().type,pic:i.pic,sOut:i.sOut!=null?hm(i.sOut):'',sIn:i.sIn!=null?hm(i.sIn):'',out:i.out!=null?hm(i.out):'',in:i.in!=null?hm(i.in):'',reg:i.reg||prevReg(i)});
+const draftFromPlan=i=>({...newDraft(),ltk:ltKey(i),pk:S.plan?.items?.indexOf(i),d:i.d,flt:i.flt,from:codeIn(i.from),to:codeIn(i.to),type:i.type||newDraft().type,pic:i.pic,sOut:i.sOut!=null?hm(i.sOut):'',sIn:i.sIn!=null?hm(i.sIn):'',out:i.out!=null?hm(i.out):'',in:i.in!=null?hm(i.in):'',reg:i.reg||prevReg(i),...(i.pf!=null?{pf:i.pf}:{}),...(i.pax?{pax:String(i.pax)}:{}),...(i.rem?{rem:i.rem}:{})});
 function bindRoster(){for(const inp of document.querySelectorAll('[data-roster]'))inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const m=$('#rostermsg');if(m)m.textContent='Lecture du planning…';
  try{const r=await importRoster(f);if(r.log&&!r.log.r.err){await importLog(r.log.r,f.name);return}if(r.err){if(m)m.textContent=r.err;return}S.rosterMsg=`${r.auto?`${r.auto} vol${r.auto>1?'s':''} effectué${r.auto>1?'s':''} ajouté${r.auto>1?'s':''} au carnet · `:''}${r.n} vols${r.ns?` et ${r.ns} réserve${r.ns>1?'s':''}`:''} importés · heures lues ${r.zone==='utc'?'en UTC':r.zone==='local'?'en heure locale de chaque aéroport':'en heure locale de ta base'}.`;render();const m2=$('#rostermsg');if(m2)m2.textContent=S.rosterMsg}catch(e){if(m)m.textContent='Impossible de lire ce PDF.'}}}
 
@@ -2044,7 +2054,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='211';
+const APP_V='212';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
