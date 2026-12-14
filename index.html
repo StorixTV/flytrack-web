@@ -2135,7 +2135,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='216';
+const APP_V='217';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
@@ -2494,15 +2494,23 @@ function bindHScroll(){
 /* a parsed logbook (LogTen or easyJet) replaces or merges into the flights */
 async function importLog(r,fname){
    const sig=x=>x.d+'|'+x.from+'|'+x.to;
+   /* the same flight in two logbooks: same route, same day, or one day apart with the same off-block time (UTC)
+      when one logbook dates a night flight by local time and the other by UTC */
+   const dayN=d=>Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))/864e5;
+   const same=(a,b)=>{if(a.from!==b.from||a.to!==b.to)return false;const dd=Math.abs(dayN(a.d)-dayN(b.d));if(dd===0)return true;if(dd>1||a.out==null||b.out==null)return false;
+    const t=x=>dayN(x.d)*1440+x.out;return Math.abs(t(a)-t(b))<=20||Math.abs(Math.abs(t(a)-t(b))-1440)<=20};
+   const findSame=(L,x)=>L.find(y=>sig(y)===sig(x))||L.find(y=>same(y,x));
    if(r.ezy){/* an easyJet logbook completes the flights already there (LogTen keeps its scheduled times, PF, remarks…) instead of replacing them */
-    const ex=new Map(S.flights.map(x=>[sig(x),x])),pl=(S.plan?.items||[]);
-    r.flights=r.flights.map(nf=>{const o=ex.get(sig(nf)),m=o?{...o}:nf;
+    const pl=(S.plan?.items||[]);
+    r.flights=r.flights.map(nf=>{const o=findSame(S.flights,nf),m=o?{...o}:nf;
      if(o)for(const k of['reg','pic','flt','type','out','in','toD','toN','ldgD','ldgN'])if(m[k]==null||m[k]===''||(m[k]===0&&nf[k]))m[k]=nf[k];
      if(m.sOut==null||m.sIn==null){const it=pl.find(i=>i.d===m.d&&i.from===m.from&&i.to===m.to&&i.sOut!=null);if(it){if(m.sOut==null)m.sOut=it.sOut;if(m.sIn==null&&it.sIn!=null)m.sIn=it.sIn}}
      return m})}
    const keys=new Set(r.flights.map(x=>x.key).filter(Boolean)),sigs=new Set(r.flights.map(sig));
    const inR=x=>r.range&&x.d>=r.range[0]&&x.d<=r.range[1];
-   const keep=S.flights.filter(x=>(r.ezy?!(inR(x)&&String(x.key||'').startsWith('ezy-')):x.local)&&!keys.has(x.key)&&!sigs.has(sig(x)));
+   /* a full logbook (LogTen, FlightLog) replaces the carnet but keeps what it does not have: flights typed in the app
+      and flights from an easyJet logbook (so the order of the two imports does not matter) */
+   const keep=S.flights.filter(x=>(r.ezy?!(inR(x)&&String(x.key||'').startsWith('ezy-')):(x.local||String(x.key||'').startsWith('ezy-')))&&!keys.has(x.key)&&!sigs.has(sig(x))&&!(!r.ezy&&r.flights.some(y=>same(y,x))));
    if(r.plan?.length){const D=new Set(S.meta?.pdel||[]),P=S.plan||{at:ymd(new Date()),items:[],duties:[]},I=[...(P.items||[])];
     for(const it of r.plan)if(!D.has((it.flt||'')+'|'+it.dep)&&!I.some(x=>x.d===it.d&&x.from===it.from&&x.to===it.to))I.push(it);
     S.plan={...P,items:I.sort((a,b)=>a.dep-b.dep)};store.set('logbook.plan',S.plan)}
