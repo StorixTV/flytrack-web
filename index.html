@@ -1908,8 +1908,8 @@ function friendsMap(){
 /* buttons of the social screens (same as viewSocial's) */
 const smallBtn=(act,l,u,pri)=>`<button type="button" data-sact="${act}" data-u="${u}" style="min-height:36px;padding:0 12px;border-radius:10px;border:${pri?'0':'1px solid var(--bd)'};background:${pri?'var(--acc)':'transparent'};color:${pri?'var(--onacc)':'var(--ink)'};font-weight:700;font-size:13px">${l}</button>`;
 /* the "…" of a follower or a request: block (asked twice) and report */
-const REPORT_MAIL='';/* address for reports; the Report button is hidden while it is empty */
-const moreBtns=f=>SO.more!==f.follower?'':`<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${SO.blockAsk===f.follower?`<button type="button" data-sact="block" data-u="${f.follower}" style="min-height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--bad,#e5484d);color:#fff;font-weight:700;font-size:13px">${_t('Confirmer le blocage')}</button>`:smallBtn('block',_t('Bloquer'),f.follower)}${REPORT_MAIL?smallBtn('report',_t('Signaler'),f.follower):''}${smallBtn('pmore',_t('Annuler'),f.follower)}</span>`;
+const REPORT_MAIL='yanisbriet@gmail.com';/* address for reports; the Report button is hidden while it is empty */
+const moreBtns=f=>SO.more!==f.follower?'':`<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex-basis:100%">${SO.blockAsk===f.follower?`<button type="button" data-sact="block" data-u="${f.follower}" style="min-height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--bad,#e5484d);color:#fff;font-weight:700;font-size:13px">${_t('Confirmer le blocage')}</button>`:smallBtn('block',_t('Bloquer'),f.follower)}${REPORT_MAIL?smallBtn('report',_t('Signaler'),f.follower):''}${smallBtn('pmore',_t('Annuler'),f.follower)}</span>`;
 async function loadBlocks(){try{const B=await sbReq('/rest/v1/blocks?select=blocked,at&order=at.desc');const ids=(B||[]).map(b=>b.blocked);
  const P=ids.length?await sbReq(`/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,handle,name`):[];const by=Object.fromEntries((P||[]).map(x=>[x.id,x]));
  SO.blocks=(B||[]).map(b=>({...b,who:by[b.blocked]||null}))}catch(e){SO.blocks=SO.blocks||[]}}
@@ -1919,7 +1919,7 @@ function viewSocial(){
  const back='none',fol=mode()==='follower';
  if(!SO.prof)return wrap(`${sHead(back,_t('Amis'))}<p class="k">${_t('Chargement…')}</p>`);
  const p=SO.prof,pend=SO.followers.filter(f=>f.status==='pending'),mutual=new Set(SO.following.filter(g=>g.status==='accepted').map(g=>g.pilot)),acc=SO.followers.filter(f=>f.status==='accepted'&&!mutual.has(f.follower));
- const person=(h,n,sub,btns)=>`<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)">${av({handle:h,name:n,avatar:SO.avh?.[h]},40)}<span style="flex:1"><b style="display:block;font-weight:600">${esc(n||'@'+h)}</b><span class="k" style="font-size:12px">@${esc(h)}${sub?' · '+sub:''}</span></span>${btns}</div>`;
+ const person=(h,n,sub,btns)=>`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)">${av({handle:h,name:n,avatar:SO.avh?.[h]},40)}<span style="flex:1;min-width:0"><b style="display:block;font-weight:600">${esc(n||'@'+h)}</b><span class="k" style="font-size:12px">@${esc(h)}${sub?' · '+sub:''}</span></span>${btns}</div>`;
  const small=(act,l,u,pri)=>`<button type="button" data-sact="${act}" data-u="${u}" style="min-height:36px;padding:0 12px;border-radius:10px;border:${pri?'0':'1px solid var(--bd)'};background:${pri?'var(--acc)':'transparent'};color:${pri?'var(--onacc)':'var(--ink)'};font-weight:700;font-size:13px">${l}</button>`;
  const shared=store.get('flytrack.shared');
  return wrap(`<div style="display:flex;justify-content:space-between;align-items:flex-start;padding-top:24px"><header><h1 class="h1">${fol?_t('Mes pilotes'):_t('Amis')}</h1></header>${fol?`<button type="button" data-sact="account" aria-label="${_t('Mon compte')}" style="border:0;background:none;padding:0;min-width:44px;min-height:44px;display:grid;place-items:center"><span style="width:40px;height:40px;border-radius:50%;background:var(--surf2);border:1px solid var(--bd);display:grid;place-items:center;font:800 14px var(--disp);color:var(--acc)">${esc(initials(p.name||p.handle))}</span></button>`:''}</div>
@@ -2211,7 +2211,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='235';
+const APP_V='236';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
