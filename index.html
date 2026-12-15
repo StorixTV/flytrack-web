@@ -1689,7 +1689,7 @@ const SO={fshares:{},flive:{},prof:store.get('flytrack.sb')?(store.get('flytrack
 const sMsg=(m)=>{SO.msg=m;SO.busy=false;render()};
 
 /* push notifications (iOS): the token goes to the account with the user's choices; the server sends them */
-const npref=()=>({pub:true,air:false,req:true,...(store.get('flytrack.npref')||{})});
+const npref=()=>({pub:true,air:false,req:true,rep:0,...(store.get('flytrack.npref')||{})});
 let pushOn=false,pushTok=null;
 const pushP=()=>isNative()?window.Capacitor?.Plugins?.PushNotifications:null;
 let pushAsked=false;
@@ -1702,6 +1702,7 @@ async function pushInit(){const P=pushP();if(!P||!uid()||pushAsked)return;pushAs
 async function pushSave(){if(!pushTok||!uid())return;try{await sbReq('/rest/v1/rpc/register_device',{method:'POST',body:JSON.stringify({tok:pushTok,pr:npref()})})}catch(e){}}
 async function pushDrop(){if(!pushTok||!uid())return;try{await sbReq('/rest/v1/rpc/unregister_device',{method:'POST',body:JSON.stringify({tok:pushTok})})}catch(e){}}
 function pushOpen(d){if(!uid())return;const u=d.pilot;
+ if(d.k==='rep'){S.page=null;S.sheet=null;S.flight=null;S.tab='roster';render();window.scrollTo(0,0);return}/* report reminder: the planning */
  if(d.k==='req'||!u){openSocial();return}
  const pl=d.k==='pub';if(pl)pubSeen(u);
  if(mode()==='follower'){S.page=null;S.sheet=null;SO.pilot=u;S.tab=pl?'plan':'home';loadPilot(u);render();window.scrollTo(0,0)}
@@ -1710,6 +1711,7 @@ function notifCtl(){const n=npref(),pil=mode()==='pilot',off=store.get('flytrack
  return(off?`<p class="k" style="padding:12px 0;margin:0;border-bottom:1px solid var(--line);color:var(--amb)">Les notifications sont coupées pour FlyTrack dans les Réglages de l’iPhone.</p>`:'')
   +prefRow('Planning publié','Quand un pilote que tu suis publie son planning du mois',swc('np_pub',n.pub))
   +prefRow('Décollages et atterrissages','Quand un pilote que tu suis décolle ou se pose',swc('np_air',n.air))
+  +(pil?prefRow('Avant le report','Ton report est 1 h avant le premier départ prévu de la journée',`<select id="np_rep" aria-label="Notification avant le report" style="min-height:40px;border-radius:10px;border:1px solid var(--bd);background:var(--surf2);color:var(--ink);padding:0 10px;font-size:16px">${[[0,'Non'],[15,'15 min avant'],[30,'30 min avant'],[45,'45 min avant'],[60,'1 h avant'],[90,'1 h 30 avant'],[120,'2 h avant']].map(([v,l])=>`<option value="${v}" ${+n.rep===v?'selected':''}>${l}</option>`).join('')}</select>`):'')
   +prefRow(pil?'Demandes de suivi':'Demandes acceptées',pil?'Quand quelqu’un veut suivre tes vols':'Quand un pilote accepte ta demande',swc('np_req',n.req)).replace(/border-bottom:1px solid var\(--line\);?/,'')}
 
 async function socialLoad(){
@@ -2177,7 +2179,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='230';
+const APP_V='231';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
@@ -2298,7 +2300,7 @@ document.addEventListener('change',e=>{if(e.target.id==='avfile'){const f=e.targ
  if(e.target.id==='pfhandle'){const v=e.target.value.trim().replace(/^@/,'').toLowerCase();if(v===SO.prof?.handle)return;
   if(!/^[a-z0-9_]{3,20}$/.test(v)){SO.pmsg='Identifiant : 3 à 20 caractères, lettres minuscules, chiffres ou _.';SO.pmsgOk=false;render();return}
   saveProf({handle:v}).then(()=>{SO.pmsg='Identifiant mis à jour. Donne le nouveau à tes proches qui ne te suivent pas encore.';SO.pmsgOk=true}).catch(err=>{SO.pmsg=err.code==='23505'||err.status===409?'Cet identifiant est déjà pris.':err.message;SO.pmsgOk=false}).finally(render);return}
- if(e.target.id==='pairline'){e.target.value?store.set('flytrack.airline',e.target.value):store.del('flytrack.airline');try{autoShare()}catch(x){}render();return}if(e.target.id==='pbase'){const v=e.target.value.trim(),m=$('#pbasemsg');if(!v){store.del('flytrack.base');render();return}if(!ap(v)){if(m)m.textContent='Code inconnu : essaie le code IATA (NAP) ou OACI (LIRN).';return}store.set('flytrack.base',ap(v).icao);try{autoShare()}catch(x){}if(uid())sbReq(`/rest/v1/profiles?id=eq.${uid()}`,{method:'PATCH',body:JSON.stringify({base:codeRaw(v)})}).catch(()=>{});render();return}if(e.target.id?.startsWith('np_')){store.set('flytrack.npref',{...npref(),[e.target.id.slice(3)]:e.target.checked});pushSave();return}if(e.target.id==='pfp1us'){store.set('flytrack.pfp1us',e.target.checked);return}if(e.target.dataset?.light){const t=e.target.dataset.light;S.lightSel=S.lightSel||new Set();e.target.checked?S.lightSel.add(t):S.lightSel.delete(t);render();return}if(e.target.dataset?.excl){toggleExcl(e.target.dataset.excl);render();return}if(e.target.id==='sbstats'){store.set('flytrack.sstats',e.target.checked);shareNow().then(render);return}if(e.target.id==='sbhist'){store.set('flytrack.hist',e.target.value);shareNow().then(render);return}if(e.target.id==='sbshare'){store.set('flytrack.share',e.target.checked);if(e.target.checked)shareNow().then(()=>render());else render()}});
+ if(e.target.id==='pairline'){e.target.value?store.set('flytrack.airline',e.target.value):store.del('flytrack.airline');try{autoShare()}catch(x){}render();return}if(e.target.id==='pbase'){const v=e.target.value.trim(),m=$('#pbasemsg');if(!v){store.del('flytrack.base');render();return}if(!ap(v)){if(m)m.textContent='Code inconnu : essaie le code IATA (NAP) ou OACI (LIRN).';return}store.set('flytrack.base',ap(v).icao);try{autoShare()}catch(x){}if(uid())sbReq(`/rest/v1/profiles?id=eq.${uid()}`,{method:'PATCH',body:JSON.stringify({base:codeRaw(v)})}).catch(()=>{});render();return}if(e.target.id?.startsWith('np_')){store.set('flytrack.npref',{...npref(),[e.target.id.slice(3)]:e.target.tagName==='SELECT'?+e.target.value:e.target.checked});pushSave();return}if(e.target.id==='pfp1us'){store.set('flytrack.pfp1us',e.target.checked);return}if(e.target.dataset?.light){const t=e.target.dataset.light;S.lightSel=S.lightSel||new Set();e.target.checked?S.lightSel.add(t):S.lightSel.delete(t);render();return}if(e.target.dataset?.excl){toggleExcl(e.target.dataset.excl);render();return}if(e.target.id==='sbstats'){store.set('flytrack.sstats',e.target.checked);shareNow().then(render);return}if(e.target.id==='sbhist'){store.set('flytrack.hist',e.target.value);shareNow().then(render);return}if(e.target.id==='sbshare'){store.set('flytrack.share',e.target.checked);if(e.target.checked)shareNow().then(()=>render());else render()}});
 
 
 
