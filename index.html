@@ -1166,11 +1166,13 @@ function pullMyTracks(force){const now=Date.now();if(!sbOn()||!uid()||(!force&&n
   if(n){store.set('flytrack.tup',[...up]);try{autoShare()}catch(e){}if(S.page!=='add'&&document.activeElement?.tagName!=='INPUT'){const y=window.scrollY;render();window.scrollTo(0,y)}}}).catch(()=>{})}
 const myShareFl=()=>sbReq(`/rest/v1/shares?pilot=eq.${uid()}&select=flights`).then(r=>r?.[0]?.flights||[]).catch(()=>[]);
 function pollMyLive(){const now=Date.now();if(!sbOn()||!uid())return;const P=S.plan?.items||[],live=P.some(i=>i.dep>now-12*36e5&&i.dep<now+12*36e5),gap=P.some(i=>liveGap(i,now));if(!live&&!gap)return;
- if(now-myLiveAt<(live?55e3:5*6e4))return;myLiveAt=now;
+ if(now-myLiveAt<(live?(liveHot(SO.mylive)?25e3:55e3):5*6e4))return;myLiveAt=now;
  Promise.all([sbReq(`/rest/v1/live?pilot=eq.${uid()}&select=fk,data,pos,trail,land_pos`).catch(()=>[]),gap?myShareFl():[]]).then(([r,sf])=>{const before=JSON.stringify(SO.mylive||[]);SO.mylive=r||[];const ch=liveFill(r,sf);
   if(ch||JSON.stringify(SO.mylive)!==before){if(S.page==='add'||document.activeElement?.tagName==='INPUT')return;const y=window.scrollY;render();window.scrollTo(0,y)}}).catch(()=>{})}
 /* while one of my flights is close or in progress, keep its times fresh (reads what the server already has, no FlightAware call) */
-setInterval(()=>{if(!document.hidden&&typeof mode==='function'&&mode()==='pilot')pollMyLive()},60e3);
+/* an aircraft rolling or flying (fresh ADS-B position, not yet at the gate): every 30 s, as the server; else every minute */
+function liveHot(rows){return(rows||[]).some(l=>l?.pos&&+l.pos.at>Date.now()-3*6e4&&!l.data?.ai&&(!l.pos.ground||+l.pos.gs>5))}
+setInterval(()=>{if(!document.hidden&&typeof mode==='function'&&mode()==='pilot')pollMyLive()},30e3);
 const airPill=`<span style="flex:none;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:rgba(79,214,138,.14);color:var(--good);font-size:12px;font-weight:700"><span class="live"></span><span class="livetxt">En vol</span></span>`;
 const planRow=(i,act)=>`<button type="button" data-plan="${i.k}" data-pact="${act}" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;display:flex;align-items:center;gap:12px;padding:11px 0;text-align:left;min-height:56px;${act==='brief'?'opacity:.45':''}">
  <span style="width:42px;flex:none;text-align:center"><b style="display:block;font:700 17px/1 var(--disp)">${toD(i.d).getDate()}</b><span style="font-size:11px;color:var(--mute)">${MOS[toD(i.d).getMonth()]}</span></span>
@@ -2179,7 +2181,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='232';
+const APP_V='233';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
@@ -2201,7 +2203,11 @@ async function openPilot(id){
  catch(e){SO.msg=e.message}
  SO.busy=false;if(S.page==='pilot'&&SO.pilot===id)render()}
 async function refreshPilot(){if(!SO.pilot)return;try{const[sh]=await sbReq(`/rest/v1/shares?pilot=eq.${SO.pilot}&select=*`);SO.share=sh||SO.share;SO.live=await sbReq(`/rest/v1/live?pilot=eq.${SO.pilot}&select=fk,data,fetched_at,pos,trail,land_pos`).catch(()=>SO.live);SO.share=withLanded(SO.share,SO.live)}catch(e){}if(S.page==='pilot'||S.page==='pflight'||(mode()==='follower'&&!S.page))render()}
-setInterval(()=>{if((S.page==='pilot'||S.page==='pflight'||S.page==='fmap'||(mode()==='follower'&&!S.page))&&SO.pilot&&!document.hidden&&document.activeElement?.tagName!=='INPUT')refreshPilot()},60e3);
+/* the pilot followed: everything every minute; while his aircraft rolls or flies, his position also every 30 s (only the
+   live row, light) */
+let pilotTick=0;
+async function refreshPilotLive(){if(!SO.pilot)return;try{SO.live=await sbReq(`/rest/v1/live?pilot=eq.${SO.pilot}&select=fk,data,fetched_at,pos,trail,land_pos`);SO.share=withLanded(SO.share,SO.live)}catch(e){}if(S.page==='pilot'||S.page==='pflight'||(mode()==='follower'&&!S.page))render()}
+setInterval(()=>{if((S.page==='pilot'||S.page==='pflight'||S.page==='fmap'||(mode()==='follower'&&!S.page))&&SO.pilot&&!document.hidden&&document.activeElement?.tagName!=='INPUT'){pilotTick++;if(pilotTick%2===0)refreshPilot();else if(liveHot(SO.live))refreshPilotLive()}},30e3);
 /* planes move with the clock: redraw the friends map every minute, refetch shares every 5 min */
 let friendsTick=0;
 setInterval(()=>{if(!document.hidden&&uid()&&SO.prof&&document.activeElement?.tagName!=='INPUT'){const n=pendN();socialLoad().then(()=>{if(pendN()!==n)render()})}},120e3);
