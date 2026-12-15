@@ -130,7 +130,7 @@ const planeFill=(c,sz=18,rot=90)=>`<svg width="${sz}" height="${sz}" viewBox="0 
 /* ---------- reference data ---------- */
 let AP=new Map(),LAND=[],DATA_ERR=false;
 const ready=Promise.all([
- fetch('airports.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{for(const r of a){const o={icao:r[0],iata:r[1],lat:r[2],lon:r[3],city:r[4],cc:r[5]};AP.set(r[0],o);if(!AP.has(r[1]))AP.set(r[1],o)}}).catch(()=>{DATA_ERR=true}),
+ fetch('airports.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{for(const r of a){const o={icao:r[0],iata:r[1],lat:r[2],lon:r[3],city:r[4],cc:r[5]};AP.set(r[0],o);if(!AP.has(r[1]))AP.set(r[1],o)}try{fixNight(S.flights)}catch(e){}}).catch(()=>{DATA_ERR=true}),
  fetch('land.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{LAND=a.map(p=>{let b=[1e9,-1e9,-1e9,1e9];for(let i=0;i<p.length;i+=2){b[0]=Math.min(b[0],p[i]);b[2]=Math.max(b[2],p[i]);b[1]=Math.max(b[1],p[i+1]);b[3]=Math.min(b[3],p[i+1])}return{p,b}})}).catch(()=>{DATA_ERR=true})]);
 const ap=c=>AP.get(String(c||'').toUpperCase());
 const codeRaw=c=>ap(c)?.iata||String(c||'').toUpperCase();
@@ -829,7 +829,9 @@ const save=()=>{const ok=store.set('logbook.v1',{flights:S.flights,meta:S.meta,s
 const icao=c=>{c=String(c||'').trim().toUpperCase();return ap(c)?.icao||c};
 const gcNM=(a,b)=>{const A=ap(a),B=ap(b);if(!A||!B)return 0;const r=Math.PI/180,d=Math.acos(Math.min(1,Math.sin(A.lat*r)*Math.sin(B.lat*r)+Math.cos(A.lat*r)*Math.cos(B.lat*r)*Math.cos((B.lon-A.lon)*r)));return d*3440.065};
 const todayUTC=()=>new Date().toISOString().slice(0,10);
-function reindex(){S.flights.sort((a,b)=>a.d.localeCompare(b.d)||(a.out??0)-(b.out??0));S.flights.forEach((f,i)=>f.id=i);markDiv(S.flights)}
+/* flights entered or edited in FlyTrack before version 238 kept a night time of 0: worked out again from their times */
+const fixNight=F=>{for(const f of F)if(f.local&&!f.night&&f.out!=null&&f.in!=null&&f.from&&f.to&&f.d){const n=nightMin(f.d,f.out,f.in,f.from,f.to);if(n)f.night=n}};
+function reindex(){fixNight(S.flights);S.flights.sort((a,b)=>a.d.localeCompare(b.d)||(a.out??0)-(b.out??0));S.flights.forEach((f,i)=>f.id=i);markDiv(S.flights)}
 function newDraft(){
  const F=S.flights,last=F.at(-1),t=todayUTC(),bs=base(F),sameDay=last&&last.d===t;
  return{d:t,flt:'',from:codeIn(sameDay?last.to:bs)||'',to:'',reg:sameDay?last.reg:'',type:sameDay?last.type:(last?.type||''),sOut:'',sIn:'',out:'',in:'',pic:myRank()==='CP'?(pname()||S.meta?.me||''):sameDay?last.pic:'',pax:'',pf:sameDay?(last.pf===1?0:1):1,toN:0,ldN:0,p1us:last?.p1us>0?1:0,rem:''}}
@@ -959,7 +961,7 @@ function saveDraft(){
  if(!noTimes&&(out==null||inn==null)){err.textContent=_t('Ce vol est déjà dans ton carnet : il faut l’off-block et l’on-block.');return}
  const min=noTimes?old.min:((inn-out)%1440+1440)%1440;if(!min){err.textContent=_t('Les heures off-block et on-block sont identiques.');return}
  const from=icao(D.from),to=icao(D.to);
- const f={...(old||{}),key:old?old.key:(D.ltk||'lbc-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),local:old?old.local:1,d:D.d,flt:D.flt.toUpperCase(),from,to,min,night:old?.night||0,type:D.type.toUpperCase(),reg:D.reg.toUpperCase(),pic:D.pic,
+ const f={...(old||{}),key:old?old.key:(D.ltk||'lbc-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),local:old?old.local:1,d:D.d,flt:D.flt.toUpperCase(),from,to,min,night:noTimes?(old?.night||0):old&&!old.local&&old.d===D.d&&old.out===out&&old.in===inn&&old.from===from&&old.to===to?(old.night||0):nightMin(D.d,out,inn,from,to),type:D.type.toUpperCase(),reg:D.reg.toUpperCase(),pic:D.pic,
   out,in:inn,sOut:clk(D.sOut),sIn:clk(D.sIn),pf:D.pf?1:0,...tlNight(D.pf,D.d,out,inn,from,to,old),pax:parseInt(D.pax)||0,dist:old&&old.from===from&&old.to===to&&old.dist?old.dist:gcNM(from,to),rem:D.rem,p1us:myRank()!=='CP'&&D.pf&&store.get('flytrack.pfp1us')!==false?min:0};
  if(noTimes){f.out=null;f.in=null}
  if(old&&!old.local)f.dirty=1;
@@ -2211,7 +2213,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='237';
+const APP_V='238';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
