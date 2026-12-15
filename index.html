@@ -2177,7 +2177,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='229';
+const APP_V='230';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
@@ -2519,22 +2519,27 @@ function bindGlobe(){
   ctx.stroke();ctx.globalAlpha=1;
   /* land: a coastline going behind the horizon follows the rim of the globe (an arc, never a straight chord across it)
      until it comes back into view, so no shape can spill over the sea */
-  if(GLAND){ctx.fillStyle=col.land;ctx.strokeStyle=col.ln;ctx.lineWidth=.7;ctx.beginPath();
-   const ang=(x,y)=>Math.atan2(y-cy,x-cx),rim=a=>[cx+R*Math.cos(a),cy+R*Math.sin(a)];
-   const arcTo=(a1,a2)=>{let d=a2-a1;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;if(Math.abs(d)>1e-4)ctx.arc(cx,cy,R,a1,a1+d,d<0)};
+  if(GLAND){ctx.fillStyle=col.land;ctx.strokeStyle=col.ln;ctx.lineWidth=.7;
+   let sweep=0;const ang=(x,y)=>Math.atan2(y-cy,x-cx),rim=a=>[cx+R*Math.cos(a),cy+R*Math.sin(a)];
+   const arcTo=(a1,a2)=>{let d=a2-a1;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;sweep+=d;if(Math.abs(d)>1e-4)ctx.arc(cx,cy,R,a1,a1+d,d<0)};
    const cross=(i0,i1,c0,c1,g)=>{const t=c0/(c0-c1);let dl=g.lo[i1]-g.lo[i0];if(dl>Math.PI)dl-=2*Math.PI;if(dl<-Math.PI)dl+=2*Math.PI;const[x,y]=pr(g.lo[i0]+dl*t,g.la[i0]+(g.la[i1]-g.la[i0])*t);return ang(x,y)};
+   const easy=new Path2D();let one=null;
    for(const g of GLAND){if(!vis(g.cl,g.ca,-Math.sin(Math.min(1.5,g.rad))))continue;const n=g.lo.length;
-    let any=false;for(let i=0;i<n;i++)if(pr(g.lo[i],g.la[i])[2]>0){any=true;break}if(!any)continue;
-    let pc=0,pa=0,px=-1e9,py=-1e9;
+    let any=false,hid=false;for(let i=0;i<n;i++){if(pr(g.lo[i],g.la[i])[2]>0)any=true;else hid=true;if(any&&hid)break}if(!any)continue;
+    if(!hid){/* fully in view: a plain outline */let px=-1e9,py=-1e9;for(let i=0;i<n;i++){const[x,y]=pr(g.lo[i],g.la[i]);if(i&&i<n-1&&Math.abs(x-px)+Math.abs(y-py)<1.2)continue;px=x;py=y;i?easy.lineTo(x,y):easy.moveTo(x,y)}easy.closePath();continue}
+    ctx.beginPath();sweep=0;let pc=0,pa=0,px=-1e9,py=-1e9;
     for(let k=0;k<=n;k++){const i=k%n,[x,y,c]=pr(g.lo[i],g.la[i]);
      if(k===0){if(c>0){ctx.moveTo(x,y);px=x;py=y}else{pa=ang(x,y);ctx.moveTo(...rim(pa))}pc=c;continue}
      const ip=(k-1)%n;
      if(c>0){if(pc<=0){arcTo(pa,cross(ip,i,pc,c,g))}
-      if(pc<=0||k===n||Math.abs(x-px)+Math.abs(y-py)>=1.2){ctx.lineTo(x,y);px=x;py=y}}/* points closer than a pixel are skipped */
+      if(pc<=0||k===n||Math.abs(x-px)+Math.abs(y-py)>=1.2){ctx.lineTo(x,y);px=x;py=y}}
      else{const a=ang(x,y);if(pc>0){const ac=cross(ip,i,pc,c,g);ctx.lineTo(...rim(ac));arcTo(ac,a)}else arcTo(pa,a);pa=a}
      pc=c}
-    ctx.closePath()}
-   ctx.fill('nonzero');ctx.stroke()}
+    ctx.closePath();
+    /* the hidden part went all the way round the rim: this landmass surrounds the point opposite the view, and what is
+       in view is only its edge, so the drawn shape is turned inside out (whole disk minus the shape) */
+    if(Math.abs(sweep)>Math.PI){ctx.moveTo(cx+R,cy);ctx.arc(cx,cy,R,0,2*Math.PI,sweep>0);ctx.fill('evenodd')}else ctx.fill('nonzero');ctx.stroke()}
+   ctx.fill(easy,'nonzero');ctx.stroke(easy)}
   /* routes: thicker the more flown; the selected airport's routes stand out */
   ctx.lineCap='round';for(const r of RTS){const on=!G.sel||r.a===G.sel||r.b===G.sel;ctx.strokeStyle=col.acc;ctx.globalAlpha=on?.35+.6*r.n/mx:.08;ctx.lineWidth=on?1.2+2.2*r.n/mx:1;ctx.beginPath();let pen=false;
    for(const[lo,la]of r.pts){const[x,y,c]=pr(lo,la);if(c>0){pen?ctx.lineTo(x,y):ctx.moveTo(x,y);pen=true}else pen=false}ctx.stroke()}ctx.globalAlpha=1;
@@ -2553,6 +2558,7 @@ function bindGlobe(){
    if(p.label){ctx.lineWidth=3.5;ctx.strokeStyle=col.bg;ctx.fillStyle=col.ink;ctx.strokeText(p.label,x,y-16);ctx.fillText(p.label,x,y-16)}}};
  const ask=()=>{if(!raf)raf=requestAnimationFrame(draw)};
  size();{const t=performance.now();draw();cv.dataset.ms=Math.round(performance.now()-t)}
+ cv._view=(lo,la,z)=>{GV.lon=lo*D2R;GV.lat=la*D2R;if(z)GV.z=z;draw()};
  /* gestures: one finger turns the globe (with inertia), two fingers or the wheel zoom, a tap picks an airport */
  const P=new Map();let last=null,vel=[0,0],spin=0,moved=0,pinch=null;
  const turn=(dx,dy)=>{GV.lon-=dx/R;GV.lat=Math.max(-1.35,Math.min(1.35,GV.lat+dy/R));ask()};
