@@ -270,7 +270,7 @@ function parseEzyRows(R){
  return{flights:out,sims,plan,me,base,ezy:1,range:ds.length?[ds[0],ds.at(-1)]:null,cols:['date','from','to','flt','out','in','type','reg','pic','total','night',...(out.some(f=>f.toD+f.toN+f.ldgD+f.ldgN)?['toD','toN','ldgD','ldgN']:[])]}}
 
 /* ---------- state ---------- */
-const S={fz:{z:1,tx:0,ty:0},flights:[],meta:null,tab:'home',mapFilter:'y',mapZoom:{z:1,tx:0,ty:0},mapSel:null,flight:null,query:'',more:120,sheet:null,fmode:_t('vols'),reg:null,mapSheet:'closed'};
+const S={fz:{z:1,tx:0,ty:0},flights:[],meta:null,tab:'home',mapFilter:'y',mapZoom:{z:1,tx:0,ty:0},mapSel:null,flight:null,query:'',more:120,sheet:null,fmode:'vols',reg:null,mapSheet:'closed'};
 try{S.globe=store.get('flytrack.globe')===true}catch(e){}
 const saved=store.get('logbook.v1');
 if(saved&&saved.flights){S.flights=saved.flights;S.meta=saved.meta;S.sims=saved.sims||[]}
@@ -1399,7 +1399,7 @@ function viewMap(F0,X){X=X||{};const O=!!X.other;
   <div class="hs nobar" style="display:flex;gap:8px;padding-right:20px">${O?'':`<button type="button" class="chip" data-act="globe" aria-pressed="${!!S.globe}" aria-label="${_t('Globe en 3D')}" style="flex:none;display:inline-flex;align-items:center;gap:6px">${ico('globe',15)}3D</button>`}${filters.map(([k,l])=>`<button type="button" class="chip" data-filter="${esc(k)}" aria-pressed="${fl===k}">${esc(l)}</button>`).join('')}</div>
  </div></div>${sheet}`}
 
-const segment=()=>`<div role="tablist" aria-label="${_t('Vols, carte ou hangar')}" style="display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--surf);border-radius:12px;padding:3px;margin-bottom:16px">${[[_t('vols'),_t('Vols')],['carte',_t('Carte')],[_t('avions'),_t('Hangar')]].map(([k,l])=>`<button type="button" role="tab" aria-selected="${S.fmode===k}" data-fmode="${k}" style="min-height:38px;border:0;border-radius:10px;font-weight:600;font-size:14px;background:${S.fmode===k?'var(--surf2)':'transparent'};color:${S.fmode===k?'var(--ink)':'var(--mute)'}">${l}</button>`).join('')}</div>`;
+const segment=()=>`<div role="tablist" aria-label="${_t('Vols, carte ou hangar')}" style="display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--surf);border-radius:12px;padding:3px;margin-bottom:16px">${[['vols',_t('Vols')],['carte',_t('Carte')],['avions',_t('Hangar')]].map(([k,l])=>`<button type="button" role="tab" aria-selected="${S.fmode===k}" data-fmode="${k}" style="min-height:38px;border:0;border-radius:10px;font-weight:600;font-size:14px;background:${S.fmode===k?'var(--surf2)':'transparent'};color:${S.fmode===k?'var(--ink)':'var(--mute)'}">${l}</button>`).join('')}</div>`;
 
 /* ---------- hangar ---------- */
 const TYPE_NAME={A20N:'A320neo',A21N:'A321neo',A19N:'A319neo',A319:'A319',A320:'A320',A321:'A321',P28A:_t('Piper PA-28'),PA44:_t('Piper PA-44 Seminole'),RF6:_t('Fournier RF6'),RV12:_t('Van’s RV-12'),PS28:_t('CSA PS-28 Cruiser'),CRUZ:_t('CSA PS-28 Cruiser'),B738:_t('Boeing 737-800'),B737:_t('Boeing 737-700'),B38M:_t('Boeing 737 MAX 8'),C172:_t('Cessna 172'),DA40:_t('Diamond DA40'),DA42:_t('Diamond DA42')};
@@ -2211,7 +2211,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='236';
+const APP_V='237';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
@@ -2784,7 +2784,7 @@ document.addEventListener('click',e=>{
   else if(a==='tzmode'){store.set('flytrack.tzmode',t.dataset.u);render()}
   else if(a==='theme'){store.set('flytrack.theme',t.dataset.u);applyTheme();render()}
   else if(a==='roster'){S.page=null;S.tab='roster';render();window.scrollTo(0,0)}
-  else if(a==='lightagain'){S.meta={...(S.meta||{}),lightAsked:[]};S.lightSel=null;if(lightCands().length){S.sheet='light';render()}else{S.page=null;S.tab='flights';S.fmode=_t('avions');render();window.scrollTo(0,0)}}
+  else if(a==='lightagain'){S.meta={...(S.meta||{}),lightAsked:[]};S.lightSel=null;if(lightCands().length){S.sheet='light';render()}else{S.page=null;S.tab='flights';S.fmode='avions';render();window.scrollTo(0,0)}}
   else if(a==='pback'){S.page=null;render();window.scrollTo(0,S.homeScroll||0)}
   else if(a==='fphpick'){openFph()}
   else if(a==='fphsel'){const X=S.fph,id=t.dataset.id;if(!X)return;X.sel.has(id)?X.sel.delete(id):X.sel.add(id);render()}
