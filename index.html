@@ -1733,7 +1733,7 @@ function rosterParts(F,now,ref,back=4){
  const past=F.filter(f=>msOf(f.d,f.out??f.sOut)>now-back*864e5).map(f=>{const so=msOf(f.d,f.sOut),ao=msOf(f.d,f.out);let si=msOf(f.d,f.sIn),ai=msOf(f.d,f.in);
   const ds=so??ao,da=ao??so;if(si!=null&&ds!=null&&si<ds)si+=864e5;if(ai!=null&&da!=null&&ai<da)ai+=864e5;/* scheduled arrival vs scheduled departure, actual vs actual: a long delay must not push the planned arrival to the next day */
   return{...(ref?{ref:'f:'+f.id}:{}),d:f.d,flt:f.flt||'',from:f.from,to:f.to,so,si,ao,ai,div:isDiv(f)?1:0,done:1,tk:TRK.has(fk(f))?fk(f):undefined,reg:f.reg||'',type:f.type?tname(f.type):''}});
- const plan=(S.plan?.items||[]).map((i,k)=>({...i,k})).filter(i=>i.dep>now-back*864e5&&i.dep<now+21*864e5&&!isLogged(i)).map(i=>({...(ref?{ref:'p:'+i.k}:{}),d:i.d,flt:i.flt||'',from:i.from,to:i.to,so:i.dep,si:i.arr,...(i.out!=null?{ao:msOf(i.d,i.out)}:{}),...(i.in!=null?{ai:msOf(i.d,i.in)+(i.out!=null&&i.in<i.out?864e5:0)}:{}),pos:i.pos?1:0,type:i.type?tname(i.type):''}));
+ const plan=(S.plan?.items||[]).map((i,k)=>({...i,k})).filter(i=>i.dep>now-back*864e5&&i.dep<now+21*864e5&&!isLogged(i)).map(i=>({...(ref?{ref:'p:'+i.k}:{}),d:i.d,flt:i.flt||'',from:i.from,to:i.to,so:i.dep,si:i.arr,...(i.out!=null?{ao:msOf(i.d,i.out)}:{}),...(i.in!=null?{ai:msOf(i.d,i.in)+(i.out!=null&&i.in<i.out?864e5:0)}:{}),pos:i.pos?1:0,type:i.type?tname(i.type):'',...(i.reg?{reg:String(i.reg).toUpperCase()}:{})}));/* the registration tells the server which aircraft to watch */
  return{past,plan}}
 function shareData(){
  const now=Date.now(),F=shareFlights(S.flights),yr=String(new Date().getFullYear());
@@ -2179,7 +2179,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">Tu es pilote ? Passer en mode pilote</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?'Modifications pas encore envoyées · elles partiront dès que tu auras du réseau':st.at?'Carnet sauvegardé dans ton compte · '+ago(Date.parse(st.at)):'Pas encore sauvegardé';return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='231';
+const APP_V='232';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">Se déconnecter</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?'Confirmer : supprimer mon compte et ce que j’ai partagé':'Supprimer mon compte'}</button></div>
