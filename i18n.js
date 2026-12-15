@@ -932,7 +932,18 @@ window.I18N={
 "Prochain vol {w}, de {a} vers {b}": "Next flight {w}, from {a} to {b}",
 "escale": "stopover",
 "simulateur": "simulator",
-"Langue": "Language"
+"Langue": "Language",
+"PAX : il voyage en passager et ne pilote pas ce vol.": "PAX: travelling as a passenger, not flying this flight.",
+"Confirmer le blocage": "Confirm block",
+"Bloquer": "Block",
+"Signaler": "Report",
+"Personnes bloquées": "Blocked people",
+"Elles ne voient plus tes vols et ne peuvent plus te demander à te suivre.": "They no longer see your flights and can’t ask to follow you any more.",
+"Débloquer": "Unblock",
+"Bloqué : il ne verra plus tes vols.": "Blocked: they won’t see your flights any more.",
+"Signalement": "Report",
+"Compte signalé :": "Reported account:",
+"Ce qui pose problème :": "What’s wrong:"
 },
 "it": {
 "janvier": "gennaio",
@@ -1884,6 +1895,17 @@ window.I18N={
 "Prochain vol {w}, de {a} vers {b}": "Prossimo volo {w}, da {a} per {b}",
 "escale": "scalo",
 "simulateur": "simulatore",
-"Langue": "Lingua"
+"Langue": "Lingua",
+"PAX : il voyage en passager et ne pilote pas ce vol.": "PAX: viaggia come passeggero e non pilota questo volo.",
+"Confirmer le blocage": "Conferma il blocco",
+"Bloquer": "Blocca",
+"Signaler": "Segnala",
+"Personnes bloquées": "Persone bloccate",
+"Elles ne voient plus tes vols et ne peuvent plus te demander à te suivre.": "Non vedono più i tuoi voli e non possono più chiederti di seguirti.",
+"Débloquer": "Sblocca",
+"Bloqué : il ne verra plus tes vols.": "Bloccato: non vedrà più i tuoi voli.",
+"Signalement": "Segnalazione",
+"Compte signalé :": "Account segnalato:",
+"Ce qui pose problème :": "Qual è il problema:"
 }
 };
