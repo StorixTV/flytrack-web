@@ -943,7 +943,8 @@ window.I18N={
 "Bloqué : il ne verra plus tes vols.": "Blocked: they won’t see your flights any more.",
 "Signalement": "Report",
 "Compte signalé :": "Reported account:",
-"Ce qui pose problème :": "What’s wrong:"
+"Ce qui pose problème :": "What’s wrong:",
+"Positions des avions :": "Aircraft positions:"
 },
 "it": {
 "janvier": "gennaio",
@@ -1906,6 +1907,7 @@ window.I18N={
 "Bloqué : il ne verra plus tes vols.": "Bloccato: non vedrà più i tuoi voli.",
 "Signalement": "Segnalazione",
 "Compte signalé :": "Account segnalato:",
-"Ce qui pose problème :": "Qual è il problema:"
+"Ce qui pose problème :": "Qual è il problema:",
+"Positions des avions :": "Posizioni degli aerei:"
 }
 };

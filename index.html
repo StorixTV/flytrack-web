@@ -1173,11 +1173,11 @@ function autoLogPlan(){const now=Date.now();let n=0;
 /* tracks the server fetched after landing, for flights completed automatically */
 let myTrkAt=0;
 /* the server names a track after FlightAware's off-block; the logbook's off-block (typed in, or from the easyJet
-   logbook) can differ by a few minutes: same date and route, off-block within 20 minutes is the same flight */
+   logbook) can differ by a few minutes: same date and route, off-block within 45 minutes is the same flight */
 function pullMyTracks(force){const now=Date.now();if(!sbOn()||!uid()||(!force&&now-myTrkAt<10*6e4))return;const lim=ymd(new Date(now-60*864e5));
  const want=S.flights.filter(f=>f.d>=lim&&f.out!=null&&!TRK.has(fk(f))).slice(-60);if(!want.length)return;myTrkAt=now;
  sbReq(`/rest/v1/tracks?pilot=eq.${uid()}&fk=gte.${encodeURIComponent(want[0].d)}&select=fk`).then(L=>{const map=new Map();
-  for(const f of want){const p=[f.d,f.from,f.to].join('|')+'|';let best=null,bd=21;
+  for(const f of want){const p=[f.d,f.from,f.to].join('|')+'|';let best=null,bd=46;
    for(const t of L||[]){const k=t?.fk||'';if(!k.startsWith(p))continue;const m=+k.slice(p.length);let dd=Math.abs(m-f.out);dd=Math.min(dd,1440-dd);if(dd<bd){bd=dd;best=k}}
    if(best&&![...map.values()].includes(best))map.set(fk(f),best)}
   if(!map.size)return[];const sk=[...new Set(map.values())];
@@ -2213,12 +2213,13 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='238';
+const APP_V='239';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
  ${SO.msg?`<p class="k" role="alert" style="color:var(--amb)">${esc(SO.msg)}</p>`:''}
- <p class="k" style="text-align:center;font-size:12px;margin:4px 0 0">${_t('FlyTrack · version')} ${APP_V}${isNative()?'':_t(' · web')}</p>`;
+ <p class="k" style="text-align:center;font-size:12px;margin:4px 0 0">${_t('FlyTrack · version')} ${APP_V}${isNative()?'':_t(' · web')}</p>
+ <p class="k" style="text-align:center;font-size:12px;margin:2px 0 0">${_t('Positions des avions :')} <a href="https://adsb.lol" target="_blank" rel="noopener" style="color:inherit">adsb.lol</a> · <a href="https://airplanes.live" target="_blank" rel="noopener" style="color:inherit">airplanes.live</a> · <a href="https://adsb.fi" target="_blank" rel="noopener" style="color:inherit">adsb.fi</a></p>`;
 
 /* a flight of the planning that has landed (real times from the server) is a past flight for the family right away,
    before the pilot's app puts it in the logbook; the logbook row replaces it once shared (same day and route) */
