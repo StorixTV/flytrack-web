@@ -1052,12 +1052,11 @@ function horizRoster(pages){
     legs.push({du:s,rt:ap.length>=2?ap[0]+' - '+ap.at(-1):'',tm:t[k0]+' - '+t[n]});j=n}}
   if(!legs.length)return;
   out.push({x:20,y:Y,s:ds});
-  const cp=legs.map(l=>crew[ds+'|'+l.du.split(' ')[0]]).find(Boolean);if(cp)out.push({x:620,y:Y,s:cp});
   legs.forEach((l,n)=>{const y=Y-2-n*10;out.push({x:100,y,s:l.du});if(l.rt)out.push({x:200,y,s:l.rt});out.push({x:350,y,s:l.tm})});
   Y-=60+legs.length*10});
- return out}
+ out.crew=crew;return out}
 function parseRoster(pages0,{prefix='U2',tzOf=()=>null}={}){
- const pages=(()=>{const h=horizRoster(pages0);return h?[h]:pages0})();
+ const H=horizRoster(pages0),HC=H?.crew||null,pages=H?[H]:pages0;
  const all=pages0.flat(),head=all.find(i=>/\b[A-Z]{3}-(FO|CP|SO|CPT|SFO)-\d+/.test(i.s));
  if(!all.some(i=>/Personal Crew Schedule Report/i.test(i.s)))return{err:'Ce PDF n’est pas un « Personal Crew Schedule Report ».'};
  const baseIata=head?.s.match(/\b([A-Z]{3})-(?:FO|CP|SO|CPT|SFO)-/)?.[1]||null,devTz=Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -1085,7 +1084,9 @@ function parseRoster(pages0,{prefix='U2',tzOf=()=>null}={}){
     const utc=(h,mi,plus,z)=>{const off=tzOff(yy,mm,dd,+h,+mi,z);return Date.UTC(yy,mm-1,dd+(plus?1:0),+h,+mi)+off*6e4};
     const dep=utc(t[2],t[3],t[4],tzAt(r[2]));let arr=utc(t[6],t[7],t[8],tzAt(r[3]));if(!t[8]&&arr<dep)arr+=864e5;
     const dU=new Date(dep),aU=new Date(arr),mOf=x=>x.getUTCHours()*60+x.getUTCMinutes();
-    out.push({d:dU.toISOString().slice(0,10),flt:prefix+num,from:r[2],to:r[3],pos:!!r[1],type:RTYPE[ty]||(ty?'A'+ty:''),pic:r[1]?'':pic,
+    /* horizontal export: the commander of this very leg, from the crew list */
+    const cpl=HC?.[dt.s.slice(0,10)+'|'+du.s.split(/\s/)[0]],picL=cpl?tcase(cpl.replace(/^CP - \d+ - /,'').replace(/\*+$/,'').trim()):pic;
+    out.push({d:dU.toISOString().slice(0,10),flt:prefix+num,from:r[2],to:r[3],pos:!!r[1],type:RTYPE[ty]||(ty?'A'+ty:''),pic:r[1]?'':picL,
      dep,arr,/* A = actual time, E = estimated (today's flights): an estimate stays a planned time */
      sOut:t[1]==='A'?null:mOf(dU),sIn:t[5]==='A'?null:mOf(aU),out:t[1]==='A'?mOf(dU):null,in:t[5]==='A'?mOf(aU):null})}
    /* other duties with times: standby, taxi positioning, office or simulator; days off and rest days have no times and stay rest */
@@ -1115,12 +1116,15 @@ async function importRoster(file,pages){
  /* flights already flown carry their real block times in the roster: they go straight into the logbook,
     with the planned times kept from the previous import (same day and route, or same flight number if diverted) */
  let auto=0;{const prev=S.plan?.items||[],now=Date.now();
-  for(const i0 of r.items){/* arrival marked actual but departure not: it left on time */const i=i0.out==null&&i0.in!=null&&i0.sOut!=null?{...i0,out:i0.sOut}:i0;if(i.pos||i.out==null||i.in==null||i.dep>now||isLogged(i))continue;
+  let picFix=0;
+  for(const i0 of r.items){/* arrival marked actual but departure not: it left on time */const i=i0.out==null&&i0.in!=null&&i0.sOut!=null?{...i0,out:i0.sOut}:i0;/* a flight already added in FlyTrack without its commander gets it from the roster */
+   if(!i.pos&&i.pic){const g=S.flights.find(f=>f.local&&!f.pic&&f.d===i.d&&f.from===i.from&&f.to===i.to);if(g){g.pic=i.pic;picFix=1}}
+   if(i.pos||i.out==null||i.in==null||i.dep>now||isLogged(i))continue;
    const pv=prev.find(x=>x.d===i.d&&x.from===i.from&&x.to===i.to&&x.sOut!=null)||prev.find(x=>x.d===i.d&&x.flt&&x.flt===i.flt&&x.from===i.from&&x.sOut!=null);
    const min=((i.in-i.out)%1440+1440)%1440;if(!min||min>20*60)continue;
    S.flights.push({key:ltKey(pv||i),local:1,auto:1,d:i.d,flt:i.flt||'',from:i.from,to:i.to,min,night:nightMin(i.d,i.out,i.in,i.from,i.to),type:i.type||'',reg:i.reg||pv?.reg||'',pic:i.pic||'',
     out:i.out,in:i.in,sOut:pv?.sOut??i0.sOut??null,sIn:pv?.sIn??i0.sIn??null,dist:gcNM(i.from,i.to),...mineOf({...i,pf:pv?.pf,pax:pv?.pax,rem:pv?.rem},min)});auto++}
-  if(auto){reindex();save()}}
+  if(auto||picFix){reindex();save()}}
  {const prev=S.plan?.items||[];r.items=r.items.map(i=>{const pv=prev.find(x=>x.d===i.d&&x.from===i.from&&x.to===i.to);if(!pv)return i;
    /* a new import keeps what was noted on the same leg: PF/PM, passengers, remarks, registration, times already received */
    const k={};for(const f of ['pf','pax','rem','reg','fa'])if(pv[f]!=null&&pv[f]!==''&&(i[f]==null||i[f]===''))k[f]=pv[f];
@@ -2213,7 +2217,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='239';
+const APP_V='240';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
