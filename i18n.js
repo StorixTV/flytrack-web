@@ -946,7 +946,9 @@ window.I18N={
 "Ce qui pose problème :": "What’s wrong:",
 "Positions des avions :": "Aircraft positions:",
 "Partielle": "Partial",
-"trace": "track"
+"trace": "track",
+"supposée, comme l’étape d’avant": "assumed, same as the previous leg",
+"supposé, comme l’étape d’avant": "assumed, same as the previous leg"
 },
 "it": {
 "janvier": "gennaio",
@@ -1912,6 +1914,8 @@ window.I18N={
 "Ce qui pose problème :": "Qual è il problema:",
 "Positions des avions :": "Posizioni degli aerei:",
 "Partielle": "Parziale",
-"trace": "traccia"
+"trace": "traccia",
+"supposée, comme l’étape d’avant": "presunta, come la tratta precedente",
+"supposé, comme l’étape d’avant": "presunto, come la tratta precedente"
 }
 };

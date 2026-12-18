@@ -1233,6 +1233,9 @@ function sheetPlan(){
 /* the leg before, same day, landing where this one starts: usually the same aircraft (editable in the form) */
 const prevReg=i=>{const c=[...S.flights.filter(f=>f.d===i.d&&f.to===i.from&&f.reg).map(f=>({r:f.reg,t:f.in??f.out??0})),...(S.plan?.items||[]).filter(x=>x!==i&&x.d===i.d&&x.to===i.from&&x.reg&&x.dep<i.dep).map(x=>({r:x.reg,t:x.in??x.sIn??0}))];
  c.sort((a,b)=>b.t-a.t);return c[0]?.r||''};
+/* the commander of the previous leg the same day (same crew for the return): only a guess, as for the registration */
+const prevPic=i=>{const c=[...S.flights.filter(f=>f.d===i.d&&f.to===i.from&&f.pic).map(f=>({p:f.pic,t:f.in??f.out??0})),...(S.plan?.items||[]).filter(x=>x!==i&&x.d===i.d&&x.to===i.from&&x.pic&&x.dep<i.dep).map(x=>({p:x.pic,t:x.in??x.sIn??0}))];
+ c.sort((a,b)=>b.t-a.t);return c[0]?.p||''};
 const draftFromPlan=i=>({...newDraft(),ltk:ltKey(i),pk:S.plan?.items?.indexOf(i),d:i.d,flt:i.flt,from:codeIn(i.from),to:codeIn(i.to),type:i.type||newDraft().type,pic:i.pic,sOut:i.sOut!=null?hm(i.sOut):'',sIn:i.sIn!=null?hm(i.sIn):'',out:i.out!=null?hm(i.out):'',in:i.in!=null?hm(i.in):'',reg:i.reg||prevReg(i),...(i.pf!=null?{pf:i.pf}:{}),...(i.pax?{pax:String(i.pax)}:{}),...(i.rem?{rem:i.rem}:{})});
 function bindRoster(){for(const inp of document.querySelectorAll('[data-roster]'))inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const m=$('#rostermsg');if(m)m.textContent=_t('Lecture du planning…');
  try{const r=await importRoster(f);if(r.log&&!r.log.r.err){await importLog(r.log.r,f.name);return}if(r.err){if(m)m.textContent=r.err;return}S.rosterMsg=`${r.auto?`${r.auto} ${_tp(r.auto,'vol','vols')} ${_tp(r.auto,'effectué','effectués')} ${_tp(r.auto,'ajouté','ajoutés')} ${_t('au carnet ·')} `:''}${r.n} ${_t('vols')}${r.ns?` et ${r.ns} ${_tp(r.ns,'réserve','réserves')}`:''} ${_t('importés · heures lues')} ${r.zone==='utc'?_t('en UTC'):r.zone==='local'?_t('en heure locale de chaque aéroport'):_t('en heure locale de ta base')}.`;render();const m2=$('#rostermsg');if(m2)m2.textContent=S.rosterMsg}catch(e){if(m)m.textContent=_t('Impossible de lire ce PDF.')}}}
@@ -1650,7 +1653,8 @@ function viewPlanFlight(){
  <p class="k" style="margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px">${myInAir(i)?airPill:`<span style="display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid var(--bd);color:var(--ink);font-weight:600">${_t('Prévu ·')} ${when}</span>`}${_t('heures')} ${tzTxt()}${_t(', d’après ton planning')}</p>
  <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px"><p style="margin:0;font:800 17px var(--disp)">${_t('Briefing')}</p>${briefing(i).map(([ic,t])=>`<div style="display:flex;gap:10px;align-items:center">${ico(ic,20,'var(--acc)')}<span>${t}</span></div>`).join('')}</section>
  <section class="card" style="padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px">
- ${cell(_t('Avion'),esc(tname(i.type))||'—')}${cell(_t('Immatriculation'),LV?.data?.reg||i.reg?esc(LV?.data?.reg||i.reg):_t('pas encore connue'),!!(LV?.data?.reg||i.reg))}${cell(_t('Commandant'),esc(i.pic)||'—')}${cell(_t('N° de vol'),esc(i.flt),true)}${cell(_t('Distance'),dist?'≈ '+nf(dist)+' NM':'—',true)}${cell(_t('Visite à ')+esc(code(i.to)),'n° '+visits)}
+ ${cell(_t('Avion'),esc(tname(i.type))||'—')}${(()=>{const rv=LV?.data?.reg||i.reg,rg=!rv&&!i.pos&&prevReg(i),pg=!i.pic&&!i.pos&&prevPic(i),gs=`<span class="k" style="display:block;margin-top:2px;font:500 12px/1.3 Inter,system-ui,sans-serif">${_t('supposée, comme l’étape d’avant')}</span>`;
+  return cell(_t('Immatriculation'),rv?esc(rv):rg?esc(rg)+gs:_t('pas encore connue'),!!(rv||rg))+cell(_t('Commandant'),i.pic?esc(i.pic):pg?esc(pg)+gs.replace(_t('supposée, comme l’étape d’avant'),_t('supposé, comme l’étape d’avant')):'—')})()}${cell(_t('N° de vol'),esc(i.flt),true)}${cell(_t('Distance'),dist?'≈ '+nf(dist)+' NM':'—',true)}${cell(_t('Visite à ')+esc(code(i.to)),'n° '+visits)}
  </section>
  ${traceSec(TR,i.from,i.to)}
  <button type="button" class="btn${i.dep>Date.now()?' ghost':''}" data-plan="${S.planView}" data-pact="add" style="width:100%">${_t('Saisir ce vol')}</button>
@@ -2235,7 +2239,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='241';
+const APP_V='242';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
