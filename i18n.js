@@ -972,7 +972,9 @@ window.I18N={
 "Calculé avec les heures prévues et réelles de son carnet, en UTC. Les déroutements et les écarts de plus de 45 min entre bloc prévu et réel (horaire modifié) sont écartés.": "Worked out from the planned and actual times in their logbook, in UTC. Diversions and gaps of more than 45 min between planned and actual block (changed schedule) are left out.",
 "Ses atterrissages": "Their landings",
 "posés en PF": "landed as PF",
-"Son rythme": "Their pace"
+"Son rythme": "Their pace",
+"Mois précédent": "Previous month",
+"Mois suivant": "Next month"
 },
 "it": {
 "janvier": "gennaio",
@@ -1964,6 +1966,8 @@ window.I18N={
 "Calculé avec les heures prévues et réelles de son carnet, en UTC. Les déroutements et les écarts de plus de 45 min entre bloc prévu et réel (horaire modifié) sont écartés.": "Calcolato con gli orari previsti ed effettivi del suo logbook, in UTC. Dirottamenti e scarti di oltre 45 min tra blocco previsto ed effettivo (orario modificato) sono esclusi.",
 "Ses atterrissages": "I suoi atterraggi",
 "posés en PF": "atterrati da PF",
-"Son rythme": "Il suo ritmo"
+"Son rythme": "Il suo ritmo",
+"Mois précédent": "Mese precedente",
+"Mois suivant": "Mese successivo"
 }
 };
