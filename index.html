@@ -116,7 +116,9 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(nsKey(k)))}catch(
 /* a logbook saved before accounts existed: offered to the first pilot who claims it */
 const legacyBook=()=>{try{const v=JSON.parse(localStorage.getItem('logbook.v1'));return v?.flights?.length?v:null}catch(e){return null}};
 function claimLegacy(){for(const k of ['logbook.v1','logbook.plan','logbook.name','logbook.fa']){const v=localStorage.getItem(k);if(v!=null&&localStorage.getItem(nsKey(k))==null)localStorage.setItem(nsKey(k),v);localStorage.removeItem(k)}}
-function loadUser(){const sv=store.get('logbook.v1');S.flights=sv?.flights||[];S.meta=sv?.meta||null;S.sims=sv?.sims||[];if(S.flights.length)reindex();S.plan=store.get('logbook.plan');S.tab='home';S.page=null;S.flight=null;S.planView=null;S.sheet=null;S.mapSel=null;S.draft=null;try{fixFutureEzy()}catch(e){}}
+/* plannings imported before EBT days were recognised as simulator sessions: corrected on load */
+function simKinds(P){for(const u of P?.duties||[])if(u.kind==='duty'&&(/^E\d+[BD]\d+$/.test(u.code||'')||/\bEBT\b|simul|\bLPC\b|\bOPC\b/i.test(u.label||'')))u.kind='sim';return P}
+function loadUser(){const sv=store.get('logbook.v1');S.flights=sv?.flights||[];S.meta=sv?.meta||null;S.sims=sv?.sims||[];if(S.flights.length)reindex();S.plan=simKinds(store.get('logbook.plan'));S.tab='home';S.page=null;S.flight=null;S.planView=null;S.sheet=null;S.mapSel=null;S.draft=null;try{fixFutureEzy()}catch(e){}}
 const ICON={globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.3 3.8 5.2 3.8 8.5s-1.2 6.2-3.8 8.5c-2.6-2.3-3.8-5.2-3.8-8.5s1.2-6.2 3.8-8.5z"/>',expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',camera:'<path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.8l1.6-2.2h6.2L16.7 7h2.8A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.4"/>',cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
  home:'<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
  map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
@@ -1118,7 +1120,7 @@ function parseRoster(pages0,{prefix='U2',tzOf=()=>null}={}){
   })}
  return{items:out,duties,base:baseIata,tz,zone}}
 /* ---------- planned flights from the roster ---------- */
-S.plan=store.get('logbook.plan');
+S.plan=simKinds(store.get('logbook.plan'));
 const tzOfBase=c=>{const a=ap(c);return a?TZ_CC[a.cc]||null:null};
 async function importRoster(file,pages){
  if(!pages){const k=await readImport(file);if(k.err)return k;if(k.kind!=='roster')return{err:_t('Ce fichier est un logbook : importe-le depuis « Données et import ».'),log:k};pages=k.pages}
@@ -2244,7 +2246,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='247';
+const APP_V='248';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
