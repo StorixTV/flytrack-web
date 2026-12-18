@@ -1111,7 +1111,7 @@ function parseRoster(pages0,{prefix='U2',tzOf=()=>null}={}){
    for(const du of items.filter(i=>inB(i)&&i.x>=70&&i.x<150&&!/^(EJU|EZY|EZS|U2|DS)\s?\d+/.test(i.s)&&/^[A-Z][A-Z0-9\/]{1,7}$/.test(i.s))){
     const tm=row(du,320,430),t=tm?.s.match(/([AE]?)(\d{2}):(\d{2})(⁺¹)?\s*-\s*([AE]?)(\d{2}):(\d{2})(⁺¹)?/);if(!t)continue;
     const det=row(du,150,260)?.s||'',rm=det.match(/^\*?([A-Z]{3})\s*-\s*([A-Z]{3})/),desc=LEG[du.s]||(rm?'':det),from=rm?.[1]||baseIata,to=rm?.[2]||from;
-    const kind=/stand.?by|reserve|astreinte/i.test(desc)||/SB/.test(du.s)?'sby':/^E\d+D\d+$/.test(du.s)||/simul|\bSIM|LPC|OPC|FFS|FSTD|\bLOE|\bTRE\b/i.test(desc+' '+du.s)?'sim':/^EBTG|ground ?school|\bcourse|\bCRM\b|\bSEP\b|safety|formation|classroom/i.test(desc+' '+du.s)?'train':/^TAXI|^BUS|^POS/.test(du.s)||(rm&&rm[1]!==rm[2])?'pos':'duty';
+    const kind=/stand.?by|reserve|astreinte/i.test(desc)||/SB/.test(du.s)?'sby':/^E\d+[BD]\d+$/.test(du.s)||/simul|\bSIM|LPC|OPC|FFS|FSTD|\bLOE|\bTRE\b|\bEBT\b/i.test(desc+' '+du.s)?'sim':/^EBTG|ground ?school|\bcourse|\bCRM\b|\bSEP\b|safety|formation|classroom/i.test(desc+' '+du.s)?'train':/^TAXI|^BUS|^POS/.test(du.s)||(rm&&rm[1]!==rm[2])?'pos':'duty';
     const utc=(h,mi,plus,z)=>{const off=tzOff(yy,mm,dd,+h,+mi,z);return Date.UTC(yy,mm-1,dd+(plus?1:0),+h,+mi)+off*6e4};
     const st=utc(t[2],t[3],t[4],tzAt(from));let en=utc(t[6],t[7],t[8],tzAt(to));if(!t[8]&&en<st)en+=864e5;
     duties.push({d:new Date(st).toISOString().slice(0,10),code:du.s,kind,label:desc,from,to,start:st,end:en})}
@@ -1783,7 +1783,7 @@ function rosterParts(F,now,ref,back=4){
  const past=F.filter(f=>msOf(f.d,f.out??f.sOut)>now-back*864e5).map(f=>{const so=msOf(f.d,f.sOut),ao=msOf(f.d,f.out);let si=msOf(f.d,f.sIn),ai=msOf(f.d,f.in);
   const ds=so??ao,da=ao??so;if(si!=null&&ds!=null&&si<ds)si+=864e5;if(ai!=null&&da!=null&&ai<da)ai+=864e5;/* scheduled arrival vs scheduled departure, actual vs actual: a long delay must not push the planned arrival to the next day */
   return{...(ref?{ref:'f:'+f.id}:{}),d:f.d,flt:f.flt||'',from:f.from,to:f.to,so,si,ao,ai,div:isDiv(f)?1:0,done:1,tk:TRK.has(fk(f))?fk(f):undefined,reg:f.reg||'',type:f.type?tname(f.type):''}});
- const plan=(S.plan?.items||[]).map((i,k)=>({...i,k})).filter(i=>i.dep>now-back*864e5&&i.dep<now+21*864e5&&!isLogged(i)).map(i=>({...(ref?{ref:'p:'+i.k}:{}),d:i.d,flt:i.flt||'',from:i.from,to:i.to,so:i.dep,si:i.arr,...(i.out!=null?{ao:msOf(i.d,i.out)}:{}),...(i.in!=null?{ai:msOf(i.d,i.in)+(i.out!=null&&i.in<i.out?864e5:0)}:{}),pos:i.pos?1:0,type:i.type?tname(i.type):'',...(i.reg?{reg:String(i.reg).toUpperCase()}:{})}));/* the registration tells the server which aircraft to watch */
+ const plan=(S.plan?.items||[]).map((i,k)=>({...i,k})).filter(i=>i.dep>now-back*864e5&&i.dep<now+62*864e5&&!isLogged(i)).map(i=>({...(ref?{ref:'p:'+i.k}:{}),d:i.d,flt:i.flt||'',from:i.from,to:i.to,so:i.dep,si:i.arr,...(i.out!=null?{ao:msOf(i.d,i.out)}:{}),...(i.in!=null?{ai:msOf(i.d,i.in)+(i.out!=null&&i.in<i.out?864e5:0)}:{}),pos:i.pos?1:0,type:i.type?tname(i.type):'',...(i.reg?{reg:String(i.reg).toUpperCase()}:{})}));/* the registration tells the server which aircraft to watch */
  return{past,plan}}
 function shareData(){
  const now=Date.now(),F=shareFlights(S.flights),yr=String(new Date().getFullYear());
@@ -1795,7 +1795,7 @@ function shareData(){
  const hm_=store.get('flytrack.hist')||'all',lim=hm_==='none'?null:hm_==='30'?ymd(new Date(now-30*864e5)):'0000',recent=ymd(new Date(now-30*864e5));
  /* aircraft unticked in the statistics stay out of the family's history and maps too */
  const history=lim==null?[]:SF.filter(f=>f.d>=lim).map(f=>{const r=[f.d,f.from,f.to,f.min||0,f.d>=recent?f.flt||'':'',TRK.has(fk(f))?fk(f):0];const tm=[f.sOut,f.sIn,f.out,f.in].map(x=>x??null);r.push(tm.some(x=>x!=null)?tm:null,f.type?tname(f.type):'',f.reg||'',f.night||0);return r});/* r[7] type, r[8] registration, r[9] night minutes (never PF/PM, crew or remarks) */
- const duties=(S.plan?.duties||[]).filter(u=>u.end>now-35*864e5&&u.start<now+21*864e5).map(u=>({d:u.d,k:u.kind,l:u.label||'',f:u.from,t:u.to,s:u.start,e:u.end}));
+ const duties=(S.plan?.duties||[]).filter(u=>u.end>now-35*864e5&&u.start<now+62*864e5).map(u=>({d:u.d,k:u.kind,l:u.label||'',f:u.from,t:u.to,s:u.start,e:u.end}));
  return{history,duties,flights:[...past,...plan].sort((a,b)=>depT(a)-depT(b)).map(x=>({...x,fc:city(x.from)||undefined,tc:city(x.to)||undefined})),
   stats:{pub:store.get('flytrack.pub')||null,rank:myRank(),al:myAirline()?.[2]||null,more:store.get('flytrack.sstats')===false?null:moreStats(SF),badges,yr,hY:Math.round(sum(SY,'min')/60),nY:SY.length,h:Math.round(sum(SF,'min')/60),n:SF.length,ap:new Set(SF.flatMap(f=>[f.from,f.to])).size,cc,base:base(F)||''},
   routes:routesOf(SY.length?SY:SF).slice(0,80)}}
@@ -2239,7 +2239,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='242';
+const APP_V='243';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
