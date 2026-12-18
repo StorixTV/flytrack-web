@@ -640,6 +640,7 @@ function viewStats(){
  let body='';
  if(!F.length)body=`<p class="k">${_t('Aucun vol sur cette période.')}</p>`;
  else if(tab==='resume'){
+  if(!FRIEND)body+=wrappedCard();
   const min=sum(F,'min'),L=sum(F,ldg),nm=sum(F,'dist'),pax=sum(F,'pax'),night=sum(F,'night');
   const aps=new Set(F.flatMap(f=>[f.from,f.to])),cc=new Set([...aps].map(c=>ap(c)?.cc).filter(Boolean)),days=new Set(F.map(f=>f.d)).size;
   const pfK=F.filter(f=>f.pf!=null),pf=pfK.filter(f=>f.pf===1).length;
@@ -788,6 +789,11 @@ function viewPilotStats(){const P=pilotData(),back=`<button type="button" class=
  /* their flights cannot be opened from here (they are not in this phone's logbook): links to flights, aircraft, people and airports are removed */
  v=v.replace(/ data-(flight|reg|pic|ap|photo|type|act)="[^"]*"/g,'').replace(`<h1 class="h1">${_t('Stats')}</h1>`,`<h1 class="h1" style="padding-left:52px">${esc(P.who?.name||P.first||'')}</h1>`);
  return back+v}
+const wrappedCard=()=>`<a href="wrapped.html" data-sact="wrapped" class="card" style="display:flex;align-items:center;gap:12px;padding:14px 16px;color:var(--ink);text-decoration:none">${ico('star',22,'var(--acc)')}<span style="flex:1"><b style="display:block">${_t('Ton Wrapped de l\'année')}</b><span class="k">${_t('Le récap façon story, à partager')}</span></span>${ico('chev',18,'var(--mute)')}</a>`;
+/* the year in review (Wrapped page of the app): the logbook is handed over in this tab, nothing leaves the phone */
+function openWrapped(){const F=statFlights(S.flights).filter(f=>f.d&&f.from&&f.to&&f.min).map(f=>({d:f.d,from:f.from,to:f.to,min:f.min,night:f.night||0,type:f.type||'',reg:f.reg||'',pic:f.pic||'',
+ ldg:(+f.ldgD||0)+(+f.ldgN||0),pax:+f.pax||0,dist:+f.dist||0,out:f.out??null,sOut:f.sOut??null,pf:f.pf==null?null:f.pf===1,flt:f.flt||''}));
+ try{sessionStorage.setItem('ft.wrapped',JSON.stringify(F));sessionStorage.setItem('ft.wname',(pname()||'').split(' ')[0]||'')}catch(e){}location.href='wrapped.html'}
 function statShare(){const v=store.get('flytrack.sstats');return v===false?'none':v==='full'?'full':'part'}
 /* a followed pilot's plane tapped on my map */
 function sheetFPlane(){const id=S.fpl,f=(SO.following||[]).find(x=>x.pilot===id),st=friendState(id);
@@ -852,6 +858,7 @@ function viewProfile(){
   <p class="k">${types.slice(0,4).map(esc).join(' · ')} ${_t('· premier vol le')} ${fdate(F[0].d)}</p>
  </section>
  
+ ${wrappedCard()}
  ${viewBadges(true)}
  </div>`}
 
@@ -1700,7 +1707,6 @@ function viewBadges(embed){
  <section class="sec"><h2>${_t('Moments')} <small>${A.special.filter(x=>x.d).length} / ${A.special.length}</small></h2>
  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${A.special.map(u=>`<div style="display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;${u.d?'':'opacity:.55'}">${hexBadge(u.ic,2,56,!u.d)}<span style="font-size:12px;font-weight:700;line-height:1.2">${esc(u.name)}</span><span class="k" style="font-size:11px">${u.d?fdate(u.d):esc(u.sub)}</span></div>`).join('')}</div></section>
 
- <a href="https://claude.ai/artifact/KFAmiCkuvDUbWAPA1aqX41" target="_blank" rel="noopener" class="card" style="display:flex;align-items:center;gap:12px;padding:14px 16px;color:var(--ink);text-decoration:none">${ico('star',22,'var(--acc)')}<span style="flex:1"><b style="display:block">${_t('Ton Wrapped de l\'année')}</b><span class="k">${_t('Le récap façon story, à partager')}</span></span>${ico('chev',18,'var(--mute)')}</a>
  ${embed&&S.badgesAll?`<button type="button" data-act="badgesall" style="min-height:44px;border:0;background:none;color:var(--mute);font-weight:600">${_t('Réduire')}</button>`:''}
  </div>`}
 
@@ -2268,7 +2274,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='255';
+const APP_V='256';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
@@ -2321,6 +2327,7 @@ document.addEventListener('click',async e=>{
   else if(a==='hstats'){if(SO.share?.stats?.full){SO.pstprev=S.page;SO.pstscroll=window.scrollY;S.page='pstats';SO.psf=null;render();window.scrollTo(0,0);loadPilotStats()}else{SO.hstats=!SO.hstats;render()}}
   else if(a==='pstatsback'){S.page=SO.pstprev??null;render();window.scrollTo(0,SO.pstscroll||0)}
   else if(a==='pview'){store.set('flytrack.pview',u);SO.pday=null;render();if(S.tab==='roster'&&!S.page){window.scrollTo(0,0);scrollToToday()}}
+  else if(a==='wrapped'){e.preventDefault();openWrapped()}
   else if(a==='calm'){S.calM=u;SO.pday=null;render()}
   else if(a==='pday'){SO.pday=SO.pday===u&&(pview()==='frise')?null:u;render()}
   else if(a==='selpilot'){S.tab='home';loadPilot(u);window.scrollTo(0,0)}

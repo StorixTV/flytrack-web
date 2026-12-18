@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Logbook Wrapped</title>
+<meta name="claude:search" content="Logbook Wrapped turns a pilot's LogTen Export Flights (Tab) file into a year-in-review story, like Spotify Wrapped. The pilot drops the file, picks a year and one of three visual themes, then taps through coloured 9:16 cards: hours, sectors, passengers, distance, airports, route map, records, punctuality, fleet and cockpit stats. Everything runs in the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0d10);--ink:light-dark(#111114,#f3f2ee);--mute:light-dark(#5d5d66,#a6a6b0);--line:light-dark(#e3e3e8,#2a2a31);--card:light-dark(#f4f4f6,#17171c);--acc:#2b3cff;--coral:#ff5a36;--lime:#c8f051;--pink:#ff9bd0;--ultra:#2b3cff;--sun:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:'Inter Tight',Inter,sans-serif;font-weight:800;line-height:1.02;letter-spacing:-.025em;text-wrap:balance;margin:0}
+button,select,input{font:inherit}
+.btn{min-height:44px;padding:10px 20px;border-radius:999px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;transition:transform .15s,opacity .15s}
+.btn:hover{opacity:.9}.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.drop:focus-visible,.th-btn:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.hidden{display:none!important}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Home */
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center;min-height:min(88vh,760px)}
+.hero h1{font-size:clamp(40px,6vw,72px)}
+.hero p.lead{font-size:18px;color:var(--mute);max-width:34em;margin:18px 0 28px}
+.drop{border:2px dashed var(--ink);border-radius:20px;padding:26px;display:grid;gap:10px;justify-items:start;cursor:pointer;background:var(--card);transition:background .2s,border-color .2s}
+.drop.over{background:var(--lime);color:#111;border-style:solid}
+.drop b{font-size:18px}.drop small{color:var(--mute)}.drop.over small{color:#333}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.err{color:#d2240b;font-weight:600;margin-top:10px}
+.fan{position:relative;height:min(70vh,560px)}
+.fan .c{position:absolute;left:50%;top:50%;width:min(56%,250px);aspect-ratio:9/16;border-radius:22px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 24px 50px -20px rgba(0,0,0,.45);color:#111;transform-origin:50% 120%;transition:transform .5s}
+.fan .c span{font:600 13px Inter}.fan .c strong{font:800 clamp(30px,4vw,46px)/1 'Inter Tight',Inter,sans-serif}
+.fan .c1{background:var(--coral);transform:translate(-50%,-50%) rotate(-14deg) translateX(-28%)}
+.fan .c2{background:var(--lime);transform:translate(-50%,-50%) rotate(-2deg)}
+.fan .c3{background:var(--ultra);color:#fff;transform:translate(-50%,-50%) rotate(12deg) translateX(28%)}
+.fan:hover .c1{transform:translate(-50%,-50%) rotate(-18deg) translateX(-36%)}.fan:hover .c3{transform:translate(-50%,-50%) rotate(16deg) translateX(36%)}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;border-top:2px solid var(--ink);padding-top:28px}
+.how h3{margin:0 0 6px;font:800 19px 'Inter Tight',Inter,sans-serif}.how p{margin:0;color:var(--mute)}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr);min-height:0}.fan{height:340px;order:-1}.how{grid-template-columns:minmax(0,1fr)}}
+
+/* Mapping & Config */
+.found{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:8px}.found li{display:flex;gap:10px;align-items:center;font-weight:600}.found li::before{content:'✓';display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--lime);color:#111;font-size:14px;flex:none}.found li.no{color:var(--mute);font-weight:500}.found li.no::before{content:'–';background:var(--card);color:var(--mute)}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.mapgrid h2{font-size:clamp(30px,4vw,44px);margin-bottom:8px}
+.fields{display:grid;gap:8px;margin-top:18px}
+.f{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:10px;align-items:center}
+.f label{font-weight:600;font-size:15px}.f label i{font-style:normal;color:var(--coral)}
+select,input[type=text]{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.panel{background:var(--card);border-radius:20px;padding:22px}
+.panel h3{margin:0 0 12px;font:800 19px 'Inter Tight',Inter,sans-serif}
+.opts{display:grid;gap:12px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.th-btn{border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:8px 10px;cursor:pointer;text-align:left;display:grid;gap:6px;transition:border-color .15s,transform .15s}
+.th-btn.on{border-color:var(--ink);background:var(--card)}
+.th-dots{display:flex;gap:3px}.th-dots i{width:12px;height:12px;border-radius:50%;display:block;border:1px solid rgba(128,128,128,.25)}
+.th-btn span{font:700 13px 'Inter Tight',Inter,sans-serif}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}td.n{text-align:right}
+.pv{margin-top:20px}
+.meta{color:var(--mute);font-size:14px}
+.badge-lt{display:inline-flex;align-items:center;gap:6px;background:rgba(23,166,139,.14);color:#118c74;font:600 13px Inter;padding:4px 10px;border-radius:999px;margin-top:6px}
+@media(max-width:860px){.mapgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.f{grid-template-columns:minmax(0,1fr);gap:4px}.themes{grid-template-columns:1fr}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+
+/* Story Viewer */
+#story{position:fixed;inset:0;background:#08080a;z-index:10;display:grid;place-items:center}
+.frame{position:relative;height:min(94vh,820px);aspect-ratio:9/16;max-width:100vw;border-radius:26px;overflow:hidden;background:#111;box-shadow:0 30px 90px rgba(0,0,0,.75)}
+.track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;scroll-behavior:smooth}
+.track::-webkit-scrollbar{display:none}
+.sl{flex:0 0 100%;height:100%;scroll-snap-align:start;padding:62px 26px 74px;display:flex;flex-direction:column;gap:14px;color:#111;position:relative;overflow:hidden;background-image:radial-gradient(120% 55% at 90% 0%,rgba(255,255,255,.16),transparent 62%),radial-gradient(100% 50% at 0% 100%,rgba(0,0,0,.18),transparent 62%)}
+.sl.dk{color:#fff}
+.sl .k{font:600 14px Inter;opacity:.82;letter-spacing:.01em}
+.sl .big{font-size:clamp(58px,15vh,124px);letter-spacing:-.03em;line-height:.95}
+.sl .mid{letter-spacing:-.02em;font:800 clamp(28px,5.6vh,44px)/1.04 'Inter Tight',Inter,sans-serif;text-wrap:balance}
+.sl .sub{font:500 16px/1.4 Inter;max-width:25em;opacity:.92}
+.sl .foot{margin-top:auto;font:600 13px Inter;opacity:.75}
+.bars{position:absolute;top:14px;left:14px;right:14px;display:flex;gap:4px;z-index:3}
+.bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35);overflow:hidden}
+.bars i b{display:block;height:100%;width:0;background:#fff}
+.bars i.on b{width:100%}
+.ctl{position:absolute;top:24px;right:12px;z-index:4;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.38);backdrop-filter:blur(6px);color:#fff;font-size:21px;cursor:pointer;display:grid;place-items:center}
+.th-pill{position:absolute;top:24px;left:12px;z-index:4;height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.38);backdrop-filter:blur(6px);color:#fff;font:600 12px Inter;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.nav{position:absolute;bottom:16px;z-index:4;width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.42);backdrop-filter:blur(6px);color:#fff;font-size:20px;cursor:pointer;display:grid;place-items:center}
+.nav.p{left:12px}.nav.n{right:12px}
+.list{display:grid;gap:9px;margin:0;padding:0;list-style:none}
+.list li{display:grid;grid-template-columns:minmax(1.6em,auto) minmax(0,1fr) auto;gap:12px;align-items:baseline;font:600 15px Inter,sans-serif}
+.list li .r{font:800 22px 'Inter Tight',Inter,sans-serif;white-space:nowrap}
+.list li .x{display:block;font:500 12.5px Inter,sans-serif;opacity:.75}
+.list li .v{font:800 17px 'Inter Tight',Inter,sans-serif;white-space:nowrap}
+.hb{height:6px;border-radius:3px;background:rgba(0,0,0,.14);margin-top:5px;overflow:hidden}.dk .hb{background:rgba(255,255,255,.2)}.hb b{display:block;height:100%;border-radius:3px;background:currentColor}
+.months{display:flex;align-items:flex-end;gap:5px;height:33%;min-height:145px}
+.months div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font:600 11px Inter}
+.months div b{width:100%;border-radius:6px 6px 2px 2px;background:linear-gradient(currentColor,rgba(128,128,128,.25));opacity:.3}
+.months div em{font:700 11.5px Inter,sans-serif;font-style:normal;white-space:nowrap}
+.months div.top b{opacity:1;box-shadow:0 0 18px rgba(255,255,255,.65)}
+.rec{border-top:1px solid rgba(128,128,128,.28);padding-top:10px}
+.rh{display:flex;align-items:center;justify-content:space-between;gap:12px}.rh>div{flex:1}
+.ico{width:38px;height:28px;flex:none}
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.tile{border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);backdrop-filter:blur(4px);border-radius:14px;padding:9px 12px}
+.tile .k{font-size:12px;opacity:.72}.sl .tile .mid{font-size:clamp(18px,3.3vh,23px);letter-spacing:-.01em}
+.mapbox.sm{min-height:92px}
+.rec .k{opacity:.72}.rec .mid{font-size:clamp(22px,4.2vh,32px)}
+.ring{flex:1 1 0;min-height:90px;width:100%;max-height:290px;margin:4px 0}
+.ill{flex:1 1 0;min-height:74px;width:100%;margin:2px 0;display:block}
+.sl .fit{white-space:nowrap;text-wrap:nowrap;display:block;max-width:100%}
+.bgx{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}.sl>*:not(.bgx){position:relative;z-index:1}
+.sub.sm{font-size:13.5px}
+.dn{margin-top:auto;height:12px;border-radius:6px;background:rgba(255,255,255,.2);overflow:hidden}.dn b{display:block;height:100%;background:#ffd23f;box-shadow:0 0 12px rgba(255,210,63,.6)}
+.mapbox{flex:1;position:relative;margin:0 -26px;overflow:hidden}.mapbox svg{position:absolute;inset:0;width:100%;height:100%}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.grid2 .k{font-size:13px}.grid2 .mid{font-size:clamp(24px,4.4vh,34px)}
+.copy{align-self:stretch;margin-top:4px;min-height:44px;padding:10px 18px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;font:600 15px Inter;cursor:pointer;transition:background .15s}
+.copy:hover{background:rgba(255,255,255,.1)}
+.pop{animation:pop .7s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes pop{from{transform:translateY(24px) scale(.92);opacity:0}}
+@media(max-width:600px){.frame{height:100%;width:100%;aspect-ratio:auto;border-radius:0}#story{place-items:stretch}}
+</style>
+</head>
+<body>
+
+<main id="home">
+<section class="band"><div class="wrap hero">
+  <div>
+    <h1>Ton année de pilote, façon Wrapped.</h1>
+    <p class="lead">Dépose l'export LogTen de ton logbook : heures, secteurs, kilomètres, aéroports favoris, carte des routes, flotte et records, en story à partager.</p>
+    <label class="drop" id="drop" tabindex="0">
+      <b>Dépose ton fichier ici ou clique pour le choisir</b>
+      <small>Export LogTen « Export Flights (Tab) », fichier .txt</small>
+      <input type="file" id="file" accept=".txt,.tsv" hidden>
+    </label>
+    <div class="row"><button class="btn ghost" id="demo">Voir un exemple</button></div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note">Ton logbook reste 100 % dans ton navigateur : rien n'est envoyé ni enregistré.</p>
+  </div>
+  <div class="fan" aria-hidden="true">
+    <div class="c c1"><span>Heures de vol</span><strong>977 h</strong></div>
+    <div class="c c2"><span>Secteurs</span><strong>560</strong></div>
+    <div class="c c3"><span>Distance</span><strong>11,2× la Terre</strong></div>
+  </div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap how">
+  <div><h3>1. Exporte</h3><p>Dans LogTen, exporte tes vols au format « Export Flights (Tab) ». Tu obtiens un fichier .txt.</p></div>
+  <div><h3>2. Personnalise</h3><p>On lit tout directement : heures, distance, passagers, PF, horaires. Choisis ton année et le style de tes cartes.</p></div>
+  <div><h3>3. Partage</h3><p>Parcours ta story 9:16, bascule de thème en un clic et capture tes cartes favorites.</p></div>
+</div></section>
+</main>
+
+<main id="mapping" class="hidden"><section class="band"><div class="wrap mapgrid">
+  <div>
+    <button class="btn ghost" id="back1">← Changer de fichier</button>
+    <h2 style="margin-top:22px">On a lu ton logbook.</h2>
+    <p class="meta" id="fileinfo"></p>
+    <p style="margin-top:14px">Voici les infos trouvées dans ton export. Celles qui manquent retirent simplement la carte correspondante.</p>
+    <ul class="found" id="fields"></ul>
+  </div>
+  <div class="opts">
+    <div class="panel">
+      <h3>Ton Wrapped</h3>
+      <div class="opts">
+        <div class="f"><label for="year">Année</label><select id="year"></select></div>
+        <div class="f"><label for="pname">Ton prénom</label><input type="text" id="pname" placeholder="Facultatif" maxlength="30"></div>
+        <div>
+          <label style="font-weight:600;font-size:15px;display:block;margin-bottom:8px">Style visuel des cartes</label>
+          <div class="themes" id="themes">
+            <button type="button" class="th-btn on" data-th="vibrant">
+              <span class="th-dots"><i style="background:#00a88f"></i><i style="background:#fb623e"></i><i style="background:#342353"></i><i style="background:#cbeb5c"></i></span>
+              <span>Vibrant</span>
+            </button>
+            <button type="button" class="th-btn" data-th="editorial">
+              <span class="th-dots"><i style="background:#8f9d8e"></i><i style="background:#e9e6e1"></i><i style="background:#282b34"></i><i style="background:#d6d0c4"></i></span>
+              <span>Éditorial</span>
+            </button>
+            <button type="button" class="th-btn" data-th="nightops">
+              <span class="th-dots"><i style="background:#126a56"></i><i style="background:#fe5131"></i><i style="background:#2d1c45"></i><i style="background:#c3f138"></i></span>
+              <span>Night Ops</span>
+            </button>
+          </div>
+        </div>
+        <label class="chk"><input type="checkbox" id="capt" checked> Inclure la carte « commandant le plus fréquent »</label>
+        <button class="btn" id="go">Générer mon Wrapped →</button>
+        <div class="err" id="err2" role="alert"></div>
+      </div>
+    </div>
+    <div class="panel pv">
+      <h3>Aperçu des vols lus</h3>
+      <p class="meta" id="pvinfo"></p>
+      <div class="scroll"><table class="stack" id="pv"></table></div>
+    </div>
+  </div>
+</div></section></main>
+
+<div id="story" class="hidden" aria-label="Ton Wrapped">
+  <div class="frame">
+    <div class="bars" id="bars"></div>
+    <button class="th-pill" id="thCycle" title="Changer le style visuel">🎨 <span id="thName">Vibrant</span></button>
+    <button class="ctl" id="close" aria-label="Fermer">×</button>
+    <div class="track" id="track" tabindex="0"></div>
+    <button class="nav p" id="prev" aria-label="Carte précédente">‹</button>
+    <button class="nav n" id="next" aria-label="Carte suivante">›</button>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=n=>Math.round(n).toLocaleString('fr-FR');
+const fmtH=m=>Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0');
+const MO=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const MOL=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const DOW=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const hm=m=>String(Math.floor(((m%1440)+1440)%1440/60)).padStart(2,'0')+':'+String(((m%60)+60)%60).padStart(2,'0');
+const fdate=d=>d.getDate()+' '+MOL[d.getMonth()];
+
+/* ---------- airports & land ---------- */
+let AP=new Map(),DATA_WARN=false;
+const apReady=fetch('airports.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{for(const r of a){const o={icao:r[0],iata:r[1],lat:r[2],lon:r[3],city:r[4],cc:r[5]};AP.set(r[0],o);if(!AP.has(r[1]))AP.set(r[1],o)}}).catch(()=>{DATA_WARN=true});
+let LAND=[];
+const landReady=fetch('wland.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{LAND=a.map(p=>{let b=[1e9,-1e9,-1e9,1e9];for(let i=0;i<p.length;i+=2){b[0]=Math.min(b[0],p[i]);b[2]=Math.max(b[2],p[i]);b[1]=Math.max(b[1],p[i+1]);b[3]=Math.min(b[3],p[i+1])}return{p,b}})}).catch(()=>{DATA_WARN=true});
+Promise.all([apReady,landReady]).catch(()=>{}).finally(()=>startEmbedded());
+Promise.all([apReady,landReady]).then(()=>{if(DATA_WARN){$('#err').textContent=location.protocol==='file:'?"Ouvre ce site via un serveur web (par ex. python3 -m http.server) : en double-cliquant sur le fichier, le navigateur bloque airports.json et land.json, et les villes et les cartes manqueront.":"airports.json ou land.json n'a pas pu être chargé : les villes et les cartes manqueront."}});
+
+const ap=c=>AP.get(String(c||'').trim().toUpperCase());
+const code=c=>{const a=ap(c);return a?a.iata:String(c).toUpperCase()};
+const city=c=>{const a=ap(c);return a?a.city:''};
+/* great-circle distance: used only to make the sample logbook believable */
+function nm(a,b){const A=ap(a),B=ap(b);if(!A||!B)return 0;const R=Math.PI/180,dl=(B.lat-A.lat)*R,dn=(B.lon-A.lon)*R;const h=Math.sin(dl/2)**2+Math.cos(A.lat*R)*Math.cos(B.lat*R)*Math.sin(dn/2)**2;return 3440.065*2*Math.asin(Math.sqrt(h))}
+
+/* ---------- LogTen « Export Flights (Tab) » : fixed columns, values read as exported ---------- */
+const COLS={date:'flight_flightDate',from:'flight_from',to:'flight_to',flt:'flight_flightNumber',pic:'flight_selectedCrewPIC',sOut:'flight_scheduledDepartureTime',out:'flight_actualDepartureTime',dist:'flight_distance',total:'flight_totalTime',night:'flight_night',toD:'flight_dayTakeoffs',toN:'flight_nightTakeoffs',ldgD:'flight_dayLandings',ldgN:'flight_nightLandings',pf:'flight_pilotFlyingCapacity',pax:'flight_paxCount',reg:'aircraft_aircraftID',type:'aircraftType_type'};
+const REQ=['date','from','to','total'];
+const OPT=[['pax','Passagers'],['pf','Pilot Flying'],['dist','Distance'],['sOut','Horaires prévus (ponctualité)'],['out','Heures off-block'],['night','Temps de nuit'],['pic','Commandant de bord'],['reg','Immatriculations']];
+const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+const S={rows:[],idx:{},flights:[],name:'',theme:'vibrant',lastStats:null};
+const parseTab=t=>t.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split('\t'));
+const NOT_LT="Ce fichier n'est pas un export LogTen « Export Flights (Tab) ». Exporte tes vols depuis LogTen dans ce format (fichier .txt).";
+
+async function readFile(f){
+ $('#err').textContent='';
+ if(!/\.(txt|tsv)$/i.test(f.name)){$('#err').textContent=NOT_LT;return}
+ try{
+  const rows=parseTab(await f.text());if(rows.length<2){$('#err').textContent='Le fichier semble vide.';return}
+  const H=rows[0].map(h=>h.trim()),idx={};for(const k in COLS)idx[k]=H.indexOf(COLS[k]);
+  if(REQ.some(k=>idx[k]<0)){$('#err').textContent=NOT_LT;return}
+  await apReady;await landReady;start(rows,idx,f.name)
+ }catch(e){$('#err').textContent="Impossible de lire ce fichier."}}
+
+/* opened from FlyTrack: the logbook comes from the app, nothing to upload; a button goes back to the app */
+function startEmbedded(){let F;try{F=JSON.parse(sessionStorage.getItem('ft.wrapped')||'null')}catch(e){F=null}if(!Array.isArray(F)||!F.length)return false;
+ S.embedded=F.map(f=>{const m=String(f.d).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?{...f,d:new Date(+m[1],+m[2]-1,+m[3])}:null}).filter(Boolean);
+ S.rows=[[]];S.idx={pic:F.some(f=>f.pic)?0:-1,pf:F.some(f=>f.pf!=null)?0:-1};
+ const nm=sessionStorage.getItem('ft.wname');if(nm){const i=document.getElementById('pname');if(i)i.value=nm}
+ $('#fileinfo').textContent=`Ton carnet FlyTrack · ${nf(S.embedded.length)} vols`;
+ $('#fields').innerHTML='';const b=$('#back1');if(b){b.textContent='← Retour à FlyTrack';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();location.href='index.html'}}
+ const h=document.querySelector('#mapping h2');if(h)h.textContent='Ton année en vol.';const p=h?.nextElementSibling?.nextElementSibling;if(p&&p.tagName==='P')p.textContent='Choisis l’année et le style, puis lance ton Wrapped.';
+ show('mapping');refresh();return true}
+function start(rows,idx,fname){
+ S.rows=rows;S.idx=idx;
+ $('#fileinfo').textContent=`${fname} · ${nf(rows.length-1)} lignes`;
+ $('#fields').innerHTML=OPT.map(([k,l])=>`<li class="${idx[k]>=0?'ok':'no'}">${l}</li>`).join('');
+ show('mapping');refresh()}
+
+/* values come straight from the export: dates YYYY-MM-DD, times h:mm, distance in NM */
+const pDate=v=>{const m=String(v).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+const pDur=v=>{const m=String(v??'').trim().match(/^(\d+):(\d{2})/);return m?+m[1]*60+ +m[2]:0};
+const pClock=v=>{const m=String(v??'').trim().match(/^(\d{1,2}):(\d{2})/);return m?+m[1]*60+ +m[2]:null};
+const pInt=v=>parseInt(v)||0;
+/* 1 036,4 or 1,036.4 or 691.5: spaces are thousands; with a comma present, the last separator is the decimal one */
+const pNum=v=>{let t=String(v??'').replace(/[\s\u00a0\u202f]/g,'');if(t.includes(',')&&t.includes('.'))t=t.lastIndexOf(',')>t.lastIndexOf('.')?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');else t=t.replace(',','.');return parseFloat(t)||0};
+
+function buildFlights(){
+ if(S.embedded)return S.embedded;
+ const I=S.idx,out=[];
+ for(const r of S.rows.slice(1)){
+  const g=k=>I[k]>=0?(r[I[k]]??''):'';
+  const d=pDate(g('date')),min=pDur(g('total'));
+  if(!d||!min)continue; /* no flight time: simulator or ground entry */
+  const from=String(g('from')).trim().toUpperCase(),to=String(g('to')).trim().toUpperCase();if(!from||!to)continue;
+  out.push({d,from,to,min,night:pDur(g('night')),type:String(g('type')).trim(),reg:String(g('reg')).trim().toUpperCase(),pic:String(g('pic')).trim(),
+   ldg:pInt(g('ldgD'))+pInt(g('ldgN')),pax:pInt(g('pax')),dist:pNum(g('dist')),
+   out:pClock(g('out')),sOut:pClock(g('sOut')),pf:I.pf>=0?String(g('pf')).trim()==='1':null,flt:String(g('flt')).trim()})}
+ return out}
+
+function refresh(){
+ const F=buildFlights();S.flights=F;
+ const ys={};F.forEach(f=>ys[f.d.getFullYear()]=(ys[f.d.getFullYear()]||0)+1);
+ const yl=Object.keys(ys).sort((a,b)=>b-a);const cur=$('#year').value;
+ $('#year').innerHTML=yl.map(y=>`<option value="${y}">${y} · ${nf(ys[y])} vols</option>`).join('');
+ const def=yl.find(y=>ys[y]>=10)||yl[0];$('#year').value=yl.includes(cur)?cur:(def||'');
+ $('#pvinfo').textContent=F.length?`${nf(F.length)} vols lus.`:'Aucun vol avec un temps de vol dans ce fichier.';
+ const p=F.slice(-6).reverse();
+ $('#pv').innerHTML=p.length?`<thead><tr><th>Date</th><th>Route</th><th>Bloc</th><th>Avion</th></tr></thead><tbody>${p.map(f=>`<tr><td>${f.d.toLocaleDateString('fr-FR')}</td><td>${esc(code(f.from))} → ${esc(code(f.to))}</td><td class="n">${fmtH(f.min)}</td><td>${esc(f.type||f.reg||'—')}</td></tr>`).join('')}</tbody>`:'';
+ $('#capt').closest('.chk').classList.toggle('hidden',!(S.idx.pic>=0))}
+
+/* ---------- stats ---------- */
+const tally=(arr,key)=>{const m=new Map();for(const x of arr){const k=key(x);if(k)m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1])};
+function stats(y){
+ const F=S.flights.filter(f=>f.d.getFullYear()==y).sort((a,b)=>a.d-b.d||(a.out??0)-(b.out??0));
+ const s={y,F,n:F.length};
+ s.min=F.reduce((a,f)=>a+f.min,0);s.night=F.reduce((a,f)=>a+f.night,0);
+ s.ldg=F.reduce((a,f)=>a+f.ldg,0);
+ F.forEach(f=>f.nm=f.dist);s.nm=F.reduce((a,f)=>a+f.nm,0);s.km=s.nm*1.852;
+ s.days=new Set(F.map(f=>f.d.toDateString())).size;
+ s.base=tally(F,f=>code(f.from))[0]?.[0];
+ s.airports=tally(F.flatMap(f=>[f.from,f.to]),c=>code(c));
+ s.dest=tally(F,f=>code(f.to)).filter(a=>a[0]!==s.base);
+ s.countries=new Set(F.flatMap(f=>[ap(f.from)?.cc,ap(f.to)?.cc]).filter(Boolean)).size;
+ s.routes=tally(F,f=>[code(f.from),code(f.to)].sort().join(' ⇄ '));
+ s.month=Array(12).fill(0);s.msec=Array(12).fill(0);F.forEach(f=>{s.month[f.d.getMonth()]+=f.min;s.msec[f.d.getMonth()]++});
+ const useMin=s.min>0,mv=useMin?s.month:s.msec;s.topM=mv.indexOf(Math.max(...mv));s.useMin=useMin;
+ const byLen=[...F].filter(f=>f.min||f.nm).sort((a,b)=>(b.min||b.nm)-(a.min||a.nm));s.longest=byLen[0];s.shortest=byLen[byLen.length-1];
+ const dm=new Map();F.forEach(f=>{const k=f.d.toDateString();const o=dm.get(k)||{d:f.d,n:0,min:0};o.n++;o.min+=f.min;dm.set(k,o)});
+ s.bigDay=[...dm.values()].sort((a,b)=>b.n-a.n||b.min-a.min)[0];
+ s.dow=tally(F,f=>DOW[f.d.getDay()])[0];
+ s.types=tally(F,f=>f.type);s.regs=tally(F,f=>f.reg);
+ const outs=F.filter(f=>f.out!=null);s.early=outs.length?outs.reduce((a,f)=>{const t=(f.out+1440-180)%1440;return t<a.t?{t,f}:a},{t:1e9}).f:null;
+ const pxF=F.filter(f=>f.pax>0);s.pax=pxF.reduce((a,f)=>a+f.pax,0);s.paxN=pxF.length;s.paxMax=pxF.sort((a,b)=>b.pax-a.pax)[0];
+ const dl=F.filter(f=>f.sOut!=null&&f.out!=null).map(f=>({f,d:((f.out-f.sOut+720+2880)%1440)-720}));
+ if(dl.length>=10){s.punct={n:dl.length,on:dl.filter(x=>x.d<=15).length,early:dl.filter(x=>x.d<=0).length,tot:dl.reduce((a,x)=>a+Math.max(0,x.d),0),worst:[...dl].sort((a,b)=>b.d-a.d)[0],board:[...dl].sort((a,b)=>b.f.d-a.f.d||(b.f.out-a.f.out)).slice(0,5)}}
+ const pfF=F.filter(f=>f.pf!=null);s.pf=pfF.length?pfF.filter(f=>f.pf).length:null;
+ const self=/^(self|moi|myself|me|soi)$/i,me=norm(S.name);
+ s.pics=$('#capt').checked&&S.idx.pic>=0?tally(F,f=>self.test(f.pic)||(me.length>2&&norm(f.pic).includes(me))?'':f.pic):[];
+ return s}
+
+/* ---------- 3 Visual Themes matching the mockups ---------- */
+const THEMES={
+ vibrant:{
+  name:'Vibrant',
+  c:{intro:['#111114',1],hours:['#ff5a36',0],sectors:['#c8f051',0],pax:['#5fd3ff',0],dist:['#2b3cff',1],airports:['#ff9bd0',0],map:['#2b3cff',1],route:['#ffd23f',0],month:['#00a88f',1],records:['#101c2c',1],punct:['#111114',1],fleet:['#fb623e',0],cockpit:['#342353',1],cap:['#cbeb5c',0],sum:['#111114',1]},
+  arc:'#c8f051',sumArc:'#ffd23f',accent:'#ffd23f'
+ },
+ editorial:{
+  name:'Éditorial',
+  c:{intro:['#1c2023',1],hours:['#e9e6e1',0],sectors:['#8f9d8e',0],pax:['#d6d0c4',0],dist:['#282b34',1],airports:['#e9e6e1',0],map:['#282b34',1],route:['#d6d0c4',0],month:['#8f9d8e',0],records:['#1c2023',1],punct:['#17181a',1],fleet:['#e9e6e1',0],cockpit:['#282b34',1],cap:['#d6d0c4',0],sum:['#17181a',1]},
+  arc:'#e2c778',sumArc:'#e2c778',accent:'#e2c778'
+ },
+ nightops:{
+  name:'Night Ops',
+  c:{intro:['#10182d',1],hours:['#fe5131',1],sectors:['#c3f138',0],pax:['#10182d',1],dist:['#2d1c45',1],airports:['#181a18',1],map:['#10182d',1],route:['#c3f138',0],month:['#126a56',1],records:['#10182d',1],punct:['#181a18',1],fleet:['#fe5131',1],cockpit:['#2d1c45',1],cap:['#c3f138',0],sum:['#181a18',1]},
+  arc:'#c3f138',sumArc:'#c3f138',accent:'#c3f138'
+ }
+};
+
+function slide(role,html,bg){
+ const th=THEMES[S.theme]||THEMES.vibrant;
+ const[c,dk]=th.c[role];
+ return`<section class="sl${dk?' dk':''}" data-role="${role}" style="background-color:${c}">${bg||''}${html}</section>`}
+
+/* ---------- Studio-grade vector illustrations ---------- */
+const GLOW=`<filter id="gw" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+const PT='M50 4C54 4 55 10 55 16L55 40L96 58L96 64L55 56L55 80L68 89L68 93L52 89L50 95L48 89L32 93L32 89L45 80L45 56L4 64L4 58L45 40L45 16C45 10 46 4 50 4Z';
+const planeTop=(x,y,sz,rot,f)=>`<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sz/100}) translate(-50 -50)"><path d="${PT}" fill="${f}"/><rect x="25" y="50" width="6" height="11" rx="3" fill="${f}"/><rect x="69" y="50" width="6" height="11" rx="3" fill="${f}"/></g>`;
+const planeSide=(f,w)=>`<path d="M14 24L4 1L19 1L48 22Z" fill="${f}"/><path d="M10 30C10 24 20 22 40 22L160 22C178 22 192 26 197 31C192 36 178 38 160 38L30 38C18 38 10 36 10 30Z" fill="${f}"/><path d="M78 33L122 33L98 52L84 52Z" fill="${f}" opacity=".85"/><rect x="90" y="37" width="26" height="9" rx="4.5" fill="${f}"/><path d="M180 26L190 27L193 31L183 30Z" fill="${w}"/>${Array.from({length:16},(_,i)=>`<circle cx="${50+i*7.5}" cy="28" r="1.6" fill="${w}"/>`).join('')}`;
+let sd=3;const sr=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const stars=(n,w,h,c,o)=>{sd=3;return Array.from({length:n},()=>`<circle cx="${(sr()*w).toFixed(1)}" cy="${(sr()*h).toFixed(1)}" r="${(.5+sr()*1.3).toFixed(1)}" fill="${c}" opacity="${(o*(.4+sr()*.6)).toFixed(2)}"/>`).join('')};
+
+const ICO={
+ up:c=>`<svg class="ico" viewBox="0 0 34 24" aria-hidden="true"><path d="M3 21H31" stroke="${c}" stroke-width="2" stroke-linecap="round"/><g transform="translate(6 17) rotate(-20) scale(.12)">${planeSide(c,'transparent')}</g></svg>`,
+ down:c=>`<svg class="ico" viewBox="0 0 34 24" aria-hidden="true"><path d="M3 21H31" stroke="${c}" stroke-width="2" stroke-linecap="round"/><g transform="translate(5 6) rotate(16) scale(.12)">${planeSide(c,'transparent')}</g></svg>`,
+ day:c=>`<svg class="ico" viewBox="0 0 34 24" aria-hidden="true"><circle cx="17" cy="13" r="6" fill="none" stroke="${c}" stroke-width="2"/>${[0,45,90,135,180,225,270,315].map(a=>`<path d="M17 13m${(9*Math.cos(a*Math.PI/180)).toFixed(1)} ${(9*Math.sin(a*Math.PI/180)).toFixed(1)}l${(2.5*Math.cos(a*Math.PI/180)).toFixed(1)} ${(2.5*Math.sin(a*Math.PI/180)).toFixed(1)}" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`).join('')}</svg>`,
+ alarm:()=>`<svg class="ico" viewBox="0 0 36 36" aria-hidden="true"><defs>${GLOW}</defs><g filter="url(#gw)"><circle cx="18" cy="20" r="11" fill="#ffd23f"/><circle cx="18" cy="20" r="8" fill="#fff6d6"/><path d="M18 14V20L22 23" stroke="#2d1c45" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M6 10A6 6 0 0 1 13 5M30 10A6 6 0 0 0 23 5" stroke="#ffd23f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M10 30L8 33M26 30L28 33" stroke="#ffd23f" stroke-width="2.5" stroke-linecap="round"/></g></svg>`,
+ plane:c=>`<svg class="ico" viewBox="0 0 40 30" aria-hidden="true"><defs>${GLOW}</defs><path d="M2 28C14 26 22 20 28 12" stroke="${c}" stroke-width="1.5" fill="none" opacity=".6"/><g filter="url(#gw)">${planeTop(30,10,20,45,c)}</g></svg>`
+};
+
+const ILL={
+ intro:()=>`<svg class="ill" viewBox="0 0 300 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs><linearGradient id="ct" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".65"/></linearGradient></defs>${stars(34,300,150,'#fff',.65)}<circle cx="215" cy="148" r="62" fill="#ff5a36"/><circle cx="205" cy="136" r="62" fill="#ffd23f" opacity=".24"/><rect y="196" width="300" height="44" fill="#18181f"/><path d="M0 196H300" stroke="#3a3a44"/>${Array.from({length:14},(_,i)=>`<circle cx="${12+i*21}" cy="212" r="2" fill="#ffd23f"/>`).join('')}<path d="M10 200C70 190 120 160 168 112" stroke="url(#ct)" stroke-width="4" fill="none" stroke-linecap="round"/><g transform="translate(150 118) rotate(-32) scale(.62)">${planeSide('#f3f2ee','#111114')}</g></svg>`,
+
+ hours:(dk)=>{const fg=dk?'#f3f2ee':'#111114',face=dk?'#1d2230':'#fff4ef',ac=dk?'#ffd23f':'#ff5a36';
+  const t=Array.from({length:12},(_,i)=>{const a=i*30*Math.PI/180,r1=i%3?60:54;return`<line x1="${170+Math.sin(a)*r1}" y1="${110-Math.cos(a)*r1}" x2="${170+Math.sin(a)*64}" y2="${110-Math.cos(a)*64}" stroke="${fg}" stroke-width="${i%3?2:4}" stroke-linecap="round"/>`}).join('');
+  return`<svg class="ill" viewBox="0 0 300 220" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><rect x="140" y="0" width="60" height="40" rx="8" fill="${fg}" opacity=".35"/><rect x="140" y="180" width="60" height="40" rx="8" fill="${fg}" opacity=".35"/><circle cx="170" cy="110" r="82" fill="${fg}"/><circle cx="170" cy="110" r="70" fill="${face}"/>${t}<line x1="170" y1="110" x2="132" y2="92" stroke="${fg}" stroke-width="7" stroke-linecap="round"/><line x1="170" y1="110" x2="212" y2="70" stroke="${fg}" stroke-width="5" stroke-linecap="round"/><line x1="170" y1="110" x2="170" y2="168" stroke="${ac}" stroke-width="2.5" stroke-linecap="round"/><circle cx="170" cy="110" r="6" fill="${ac}"/><rect x="252" y="100" width="10" height="20" rx="3" fill="${fg}"/><path d="M22 150H82L76 210C75 216 70 218 64 218H40C34 218 29 216 28 210Z" fill="${face}" stroke="${fg}" stroke-width="2"/><path d="M82 164C98 164 98 190 80 192" stroke="${fg}" stroke-width="6" fill="none"/><path d="M40 138C34 128 46 122 40 110M56 138C50 128 62 122 56 110" stroke="${fg}" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".65"/></svg>`},
+
+ sectors:()=>`<svg class="ill" viewBox="0 0 300 210" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="M0 40C80 40 90 90 150 90S230 40 300 40" stroke="#111114" stroke-width="3" stroke-dasharray="10 8" fill="none" opacity=".45"/>${[60,150,240].map((x,i)=>`<rect x="${x-4}" y="150" width="8" height="${22+i%2*6}" fill="#111114" opacity=".5"/>${planeTop(x,118+i%2*8,76,180,'#111114')}`).join('')}<rect y="176" width="300" height="34" fill="#111114"/>${Array.from({length:12},(_,i)=>`<rect x="${10+i*25}" y="186" width="14" height="10" rx="2" fill="#fff" opacity=".55"/>`).join('')}</svg>`,
+
+ globe:(p,ac)=>{const t=Math.min(p,1)*2*Math.PI*46,laps=Math.floor(p),ang=Math.min(p,1)*360-90,px=50+46*Math.cos(ang*Math.PI/180),py=50+46*Math.sin(ang*Math.PI/180);
+  return`<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="gl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#6f7bff"/><stop offset="1" stop-color="#0d1590"/></radialGradient><clipPath id="gc"><circle cx="50" cy="50" r="33"/></clipPath></defs><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="3"/><circle cx="50" cy="50" r="46" fill="none" stroke="${ac}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${t} 999" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="33" fill="url(#gl)"/><g clip-path="url(#gc)" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width=".7">${[-20,-10,0,10,20].map(d=>`<ellipse cx="50" cy="${50+d}" rx="${Math.sqrt(33*33-d*d)}" ry="${2+Math.abs(d)/6}"/>`).join('')}${[8,18,28].map(r=>`<ellipse cx="50" cy="50" rx="${r}" ry="33"/>`).join('')}<path d="M30 40C36 34 44 38 48 34S58 30 60 36 52 46 44 46 34 50 30 40ZM56 56C62 52 70 56 72 62S66 74 60 70 52 60 56 56Z" fill="${ac}" fill-opacity=".6" stroke="none"/></g>${laps>=1?`<text x="50" y="57" text-anchor="middle" font-family="Inter Tight,Inter,sans-serif" font-weight="900" font-size="20" fill="#fff">${laps}×</text>`:''}${planeTop(px,py,9,ang+90,'#fff')}</svg>`},
+
+ routes:()=>`<svg class="ill" viewBox="0 0 300 190" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M30 165Q80 35 270 35" stroke="#111114" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" fill="none" opacity=".6"/>${[[30,165],[270,35]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="12" fill="none" stroke="#111114" stroke-width="3"/><circle cx="${x}" cy="${y}" r="5" fill="#111114"/>`).join('')}<ellipse cx="128" cy="82" rx="26" ry="9" fill="#000" opacity=".2" transform="rotate(-28 128 82)"/>${planeTop(122,72,74,61.6,'#111114')}</svg>`,
+
+ /* Night ILS approach & runway perspective matching mockup Card 2 */
+ records:()=>{const L=[],R=[];for(let i=0;i<11;i++){const t=i/10,y=66+140*t*t;L.push([146-106*t*t,y,1+2.4*t]);R.push([154+106*t*t,y,1+2.4*t])}
+  const cl=Array.from({length:8},(_,i)=>{const t=(i+.5)/9,t2=(i+.85)/9;return`<path d="M150 ${66+140*t*t}V${66+140*t2*t2}" stroke="#dfe6ff" stroke-opacity=".8" stroke-width="${(1+2.1*t).toFixed(1)}"/>`}).join('');
+  return`<svg class="ill" viewBox="0 0 300 250" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs>${GLOW}<linearGradient id="rwy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#9fb4ff" stop-opacity=".18"/></linearGradient></defs>${stars(24,300,52,'#fff',.75)}<path d="M0 60C24 50 44 58 66 52S104 48 126 57S170 50 196 55S240 46 262 54S290 52 300 56V66H0Z" fill="#080d1d" stroke="#7d8fc9" stroke-opacity=".45" stroke-width="1"/><path d="M0 66H300" stroke="#7d8fc9" stroke-opacity=".55"/><path d="M146 66H154L260 206H40Z" fill="url(#rwy)" stroke="#c8d3ff" stroke-opacity=".6" stroke-width="1.2"/>${cl}${[64,84,104].map(x=>`<path d="M${x} 195H${x+12}L${x+11} 200H${x-1}Z" fill="#fff" opacity=".85"/><path d="M${300-x} 195H${288-x}L${289-x} 200H${301-x}Z" fill="#fff" opacity=".85"/>`).join('')}<g filter="url(#gw)">${[...L,...R].map(([x,y,r])=>`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="#fff3c4"/>`).join('')}${Array.from({length:15},(_,i)=>`<circle cx="${52+i*14}" cy="211" r="2.6" fill="#3ef08a"/>`).join('')}${[0,1,2].map(j=>[78,88,98,202,212,222].map(x=>`<circle cx="${x+(x<150?-j*6:j*6)}" cy="${222+j*10}" r="2.6" fill="#ff4d4d"/>`).join('')).join('')}${[0,1,2,3].map(j=>[-8,0,8].map(d=>`<circle cx="${150+d}" cy="${220+j*9}" r="${2.4+j*.3}" fill="#fff6d6"/>`).join('')).join('')}${['#fff','#fff','#ff4d4d','#ff4d4d'].map((c,i)=>`<circle cx="${58+i*8}" cy="150" r="2.8" fill="${c}"/>`).join('')}</g></svg>`},
+
+ /* Airbus A320 front-view technical blueprint schematic matching mockup Card 3 */
+ fleet:(dk)=>{const ink=dk?'#ffffff':'#1b2030',fill=dk?'#ffffff':'#ffffff',hub=dk?'#fe5131':'#e04a2b',cad=dk?'rgba(255,255,255,.38)':'rgba(27,32,48,.32)';
+  return`<svg class="ill" viewBox="0 0 280 140" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g stroke="${cad}" fill="none" stroke-width="1"><path d="M6 34H58L76 52"/><path d="M274 34H222L204 52"/><path d="M16 112H72M208 112H264"/><path d="M140 2V128" stroke-dasharray="3 3"/><circle cx="58" cy="34" r="2.5" fill="${cad}"/><circle cx="222" cy="34" r="2.5" fill="${cad}"/></g><ellipse cx="140" cy="126" rx="92" ry="6" fill="#000" opacity=".22"/><path d="M140 68L258 52L262 41L265 42L261 57L140 80L19 57L15 42L18 41L22 52Z" fill="${fill}" stroke="${ink}" stroke-width="1.3" stroke-linejoin="round"/><path d="M114 36H166V40H114Z" fill="${fill}" stroke="${ink}" stroke-width="1.2"/><path d="M137.5 6H142.5L144.5 56H135.5Z" fill="${fill}" stroke="${ink}" stroke-width="1.2"/><circle cx="140" cy="68" r="23" fill="${fill}" stroke="${ink}" stroke-width="1.5"/><path d="M124 62Q140 52 156 62L153 67Q140 60 127 67Z" fill="${ink}"/><path d="M136 67Q140 65 144 67" stroke="${fill}" stroke-width="1.1"/>${[92,188].map(x=>`<circle cx="${x}" cy="80" r="14" fill="${fill}" stroke="${ink}" stroke-width="1.5"/><circle cx="${x}" cy="80" r="9.5" fill="${ink}"/><circle cx="${x}" cy="80" r="3.4" fill="${hub}"/>`).join('')}${[120,160].map(x=>`<path d="M${x} 87V112" stroke="${ink}" stroke-width="3.2"/><rect x="${x-6}" y="110" width="12" height="12" rx="4" fill="${ink}"/>`).join('')}<path d="M140 91V112" stroke="${ink}" stroke-width="3"/><rect x="135" y="110" width="10" height="11" rx="4" fill="${ink}"/></svg>`},
+
+ /* Airbus A320 night cockpit view matching mockup Card 4 */
+ cockpit:()=>{sd=11;const st=Array.from({length:28},()=>`<circle cx="${(30+sr()*240).toFixed(1)}" cy="${(52+sr()*90).toFixed(1)}" r="${(.6+sr()*1.1).toFixed(1)}" fill="#fff" opacity="${(.45+sr()*.55).toFixed(2)}"/>`).join('');
+  return`<svg class="ill" viewBox="0 0 300 250" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs>${GLOW}<clipPath id="wn"><path d="M38 60L140 54L142 140L32 148ZM262 60L160 54L158 140L268 148Z"/></clipPath></defs><g fill="none" stroke="#cdb8ff" stroke-opacity=".75" stroke-width="1.4" stroke-linejoin="round"><path d="M70 0L88 42M230 0L212 42"/><rect x="18" y="42" width="264" height="206" rx="16"/></g><path d="M38 60L140 54L142 140L32 148ZM262 60L160 54L158 140L268 148Z" fill="#130829"/><g clip-path="url(#wn)" filter="url(#gw)">${st}<path d="M200 70L238 56" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/></g><g fill="none" stroke="#cdb8ff" stroke-opacity=".8" stroke-width="1.4" stroke-linejoin="round"><path d="M38 60L140 54L142 140L32 148ZM262 60L160 54L158 140L268 148Z"/><path d="M18 162Q150 148 282 162"/><rect x="104" y="150" width="92" height="12" rx="3"/>${[112,124,136,164,176,188].map(x=>`<rect x="${x-3}" y="153" width="6" height="6" rx="1"/>`).join('')}<path d="M18 248V230H128M282 248V230H172"/><rect x="128" y="210" width="44" height="38" rx="4"/>${[138,146,154,162].map(x=>`<path d="M${x} 236V218"/>`).join('')}</g>${[[30,176],[78,176],[180,176],[228,176]].map(([x,y],i)=>`<rect x="${x}" y="${y}" width="42" height="36" rx="4" fill="#1e1048" stroke="#cdb8ff" stroke-opacity=".8" stroke-width="1.2"/><path d="M${x+6} ${y+26}L${x+16} ${y+16}L${x+25} ${y+21}L${x+36} ${y+9}" stroke="#ffd23f" stroke-width="1.9" fill="none" filter="url(#gw)"/>`).join('')}<rect x="141" y="186" width="18" height="14" rx="2" fill="#3ef08a" opacity=".8" filter="url(#gw)"/></svg>`},
+
+ /* Captain's uniform peaked cap with gold bullion wings & oak leaves matching mockup Card 5 */
+ cap:()=>`<svg class="ill" viewBox="0 0 220 175" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs><linearGradient id="cw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dedfd8"/></linearGradient><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset=".5" stop-color="#e2b12c"/><stop offset="1" stop-color="#a9790f"/></linearGradient><linearGradient id="cv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4152"/><stop offset="1" stop-color="#0b0d14"/></linearGradient></defs><ellipse cx="110" cy="165" rx="74" ry="7" fill="#000" opacity=".22"/><ellipse cx="110" cy="58" rx="94" ry="38" fill="url(#cw)" stroke="#1b2030" stroke-width="2.5"/><path d="M40 40Q110 22 180 40" stroke="#fff" stroke-width="3" fill="none" opacity=".85"/><path d="M28 66Q110 102 192 66L186 106Q110 132 34 106Z" fill="#1b2030"/><path d="M34 102Q110 128 186 102L186 111Q110 137 34 111Z" fill="url(#cg)"/><g fill="url(#cg)" stroke="#7d5a0b" stroke-width=".6"><path d="M98 80Q76 68 50 70Q62 77 70 79Q58 81 52 84Q74 92 98 87Z"/><path d="M122 80Q144 68 170 70Q158 77 150 79Q162 81 168 84Q146 92 122 87Z"/><circle cx="110" cy="82" r="11.5"/></g><circle cx="110" cy="82" r="5.5" fill="#1b2030"/><path d="M24 112Q110 146 196 112Q199 124 188 131Q110 164 32 131Q21 124 24 112Z" fill="url(#cv)"/><path d="M40 126Q110 152 180 126" stroke="#fff" stroke-opacity=".22" stroke-width="2" fill="none"/><g fill="url(#cg)">${[0,1,2,3,4].map(i=>`<ellipse cx="${62+i*8}" cy="${131+i*2.6}" rx="5" ry="2.2" transform="rotate(${-28+i*4} ${62+i*8} ${131+i*2.6})"/><ellipse cx="${158-i*8}" cy="${131+i*2.6}" rx="5" ry="2.2" transform="rotate(${28-i*4} ${158-i*8} ${131+i*2.6})"/>`).join('')}</g></svg>`,
+
+ capBg:()=>`<svg class="bgx" viewBox="0 0 300 530" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="#8c6d12" opacity=".18">${[0,1,2,3].map(i=>`<path d="M-10 ${205+i*15}Q40 ${192+i*15} 80 ${202+i*15}V${210+i*15}Q40 ${200+i*15} -10 ${213+i*15}Z"/><rect x="236" y="${325+i*14}" width="80" height="8" rx="2"/>`).join('')}<circle cx="40" cy="360" r="14"/><path d="M14 360Q-6 350-20 354Q-6 364 14 366ZM66 360Q86 350 100 354Q86 364 66 366Z"/></g></svg>`,
+
+ cabin:(fill)=>{sd=5;let seats='';const xs=[66,80,94,116,130,144];for(let r=0;r<26;r++)for(const x of xs){const on=sr()<fill;seats+=`<rect x="${x-5}" y="${44+r*9.2}" width="10" height="7" rx="2.2" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-opacity="${on?.95:.45}" stroke-width="1"/>`}
+  return`<svg class="ill" viewBox="0 0 210 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="M58 300V44Q58 6 105 2Q152 6 152 44V300" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="1.6"/><path d="M58 150L4 196V206L58 186M152 150L206 196V206L152 186" fill="currentColor" fill-opacity=".08" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M90 18Q105 10 120 18" stroke="currentColor" stroke-width="1.6" fill="none"/>${seats}</svg>`},
+
+ board:(rows)=>`<svg class="ill" viewBox="0 0 300 ${44+rows.length*30}" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs>${GLOW}</defs><rect x="1" y="1" width="298" height="${42+rows.length*30}" rx="12" fill="#07090f" stroke="#ffffff" stroke-opacity=".15"/><text x="16" y="28" font-family="Inter Tight,Inter,sans-serif" font-weight="700" font-size="14" fill="#ffd23f" letter-spacing=".08em">DÉPARTS</text>${rows.map((r,i)=>{const y=60+i*30,late=r.d>15;return`<line x1="12" x2="288" y1="${y-20}" y2="${y-20}" stroke="#fff" stroke-opacity=".08"/><g font-family="Inter Tight,Inter,sans-serif" font-weight="600" font-size="14" fill="#f3f2ee"><text x="16" y="${y}">${hm(r.f.sOut)}</text><text x="70" y="${y}">${esc(r.f.flt||'—')}</text><text x="146" y="${y}">${esc(code(r.f.to))}</text></g><text x="286" y="${y}" text-anchor="end" font-family="Inter,sans-serif" font-weight="700" font-size="11.5" fill="${late?'#ffb020':'#3ef08a'}" filter="url(#gw)">${late?'RETARD '+fmtH(r.d).replace(' h ','h'):'À L\'HEURE'}</text>`}).join('')}</svg>`,
+
+ monthBg:(dk)=>{const st=dk?'#fff':'#111114';return`<svg class="bgx" viewBox="0 0 300 530" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${GLOW}</defs><g fill="none" stroke="${st}" stroke-opacity=".16">${[40,80,120,160].map(r=>`<circle cx="268" cy="250" r="${r}"/>`).join('')}<path d="M268 90V410M108 250H428"/></g><path d="M30 300C90 280 150 240 190 190" stroke="${st}" stroke-opacity=".35" stroke-width="1.5" fill="none"/><g filter="url(#gw)" opacity=".85">${planeTop(196,182,26,40,st)}</g></svg>`},
+
+ night:()=>`<svg class="bgx" viewBox="0 0 300 530" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${stars(65,300,530,'#fff',.55)}</svg>`
+};
+
+function mapSVG(s,o={}){
+ const W=o.W||340,H=o.H||440,pad=o.pad??34,col=o.col||'#c8f051',lab=o.labels!==false,id='m'+Math.random().toString(36).slice(2,7);
+ const codes=[...new Set(s.F.flatMap(f=>[f.from,f.to]))].map(c=>ap(c)).filter(Boolean);
+ if(codes.length<2)return'';
+ const lat0=codes.reduce((a,c)=>a+c.lat,0)/codes.length,k=Math.cos(lat0*Math.PI/180);
+ const P=(lon,lat)=>[lon*k,-lat];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+ codes.forEach(c=>{const[x,y]=P(c.lon,c.lat);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+ const sc=Math.min((W-2*pad)/Math.max(x1-x0,1),(H-2*pad)/Math.max(y1-y0,1));
+ const ox=(W-(x1-x0)*sc)/2,oy=(H-(y1-y0)*sc)/2,pj=(lon,lat)=>{const[x,y]=P(lon,lat);return[ox+(x-x0)*sc,oy+(y-y0)*sc]},pr=c=>pj(c.lon,c.lat);
+ const mL=(-ox-W)/sc/k+x0/k,mR=(2*W-ox)/sc/k+x0/k,mT=-((-oy-H)/sc+y0),mB=-((2*H-oy)/sc+y0);
+ let land='';
+ for(const r of LAND){if(r.b[2]<mL||r.b[0]>mR||r.b[1]<mB||r.b[3]>mT)continue;let d='';for(let i=0;i<r.p.length;i+=2){const[x,y]=pj(r.p[i],r.p[i+1]);d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}land+=d+'Z'}
+ const rt=tally(s.F,f=>[f.from,f.to].map(code).sort().join('|')),mx=rt[0]?.[1]||1;let arcs='';
+ for(const[r,n]of rt){const[a,b]=r.split('|').map(ap);if(!a||!b)continue;const[ax,ay]=pr(a),[bx,by]=pr(b),mx2=(ax+bx)/2,my=(ay+by)/2,dx=bx-ax,dy=by-ay,cx=mx2-dy*.18,cy=my+dx*.18;
+  arcs+=`<path d="M${ax.toFixed(1)},${ay.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${bx.toFixed(1)},${by.toFixed(1)}" stroke-width="${(1+2.6*n/mx).toFixed(2)}" stroke-opacity="${(.4+.6*n/mx).toFixed(2)}"/>`}
+ const rank=new Map(s.airports.map((a,i)=>[a[0],i]));let dots='',labs='';const placed=[];
+ for(const c of codes){const[x,y]=pr(c),b=c.iata===s.base;dots+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${b?5.5:rank.get(c.iata)<9?3.4:2.2}"/>`}
+ if(lab)for(const c of [...codes].sort((a,b)=>(rank.get(a.iata)??999)-(rank.get(b.iata)??999)).slice(0,14)){const[x,y]=pr(c),r=x>W-50,lx=x+(r?-8:8),ly=y-7;
+  if(placed.some(([px,py])=>Math.abs(px-lx)<34&&Math.abs(py-ly)<14))continue;placed.push([lx,ly]);
+  labs+=`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${r?'end':'start'}">${esc(c.iata)}</text>`}
+ return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="overflow:visible" aria-hidden="true"><defs><filter id="${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.4"/></filter></defs><path d="${land}" fill="${o.landFill||'rgba(255,255,255,.09)'}" stroke="${o.landStroke||'rgba(255,255,255,.22)'}" stroke-width=".7" stroke-linejoin="round"/><g fill="none" stroke="${col}" stroke-linecap="round" filter="url(#${id})" opacity=".8">${arcs}</g><g fill="none" stroke="${col}" stroke-linecap="round">${arcs}</g><g fill="#fff">${dots}</g>${lab?`<g fill="#fff" font-family="Inter,sans-serif" font-weight="600" font-size="12" paint-order="stroke" stroke="${o.halo||'#1a2244'}" stroke-width="3">${labs}</g>`:''}</svg>`}
+
+function build(s){
+ const th=THEMES[S.theme]||THEMES.vibrant;
+ const isDk=role=>Boolean(th.c[role]?.[1]);
+ const who=S.name?esc(S.name)+', ':'',out=[],y=s.y;
+
+ out.push(slide('intro',`<div class="k">Logbook Wrapped</div>${ILL.intro()}<div class="mid pop" style="font-size:clamp(36px,7vh,60px)">${who}ton année ${y} en vol.</div><div class="sub">On a épluché ton logbook ligne par ligne. Prêt pour le décollage ?</div><div class="foot">Touche à droite pour avancer →</div>`));
+
+ if(s.min)out.push(slide('hours',`<div class="k">Cette année, tu as passé</div><div class="big fit pop">${nf(s.min/60)} h</div><div class="mid">dans un cockpit.</div><div class="sub">${fmtH(s.min)} de bloc, soit <b>${(s.min/1440).toFixed(1).replace('.',',')} jours</b> entiers en l'air, sur ${nf(s.days)} jours de vol.</div>${ILL.hours(isDk('hours'))}<div class="foot">En moyenne ${fmtH(s.min/Math.max(s.days,1))} par jour de vol.</div>`));
+
+ out.push(slide('sectors',`<div class="k">Tu as enchaîné</div><div class="big fit pop">${nf(s.n)}</div><div class="mid">secteur${s.n>1?'s':''}.</div>${s.ldg?`<div class="sub"><b>${nf(s.ldg)}</b> atterrissage${s.ldg>1?'s':''} à ton actif. Ton jour préféré pour voler : le <b>${s.dow?.[0]||'—'}</b>.</div>`:`<div class="sub">Ton jour préféré pour voler : le <b>${s.dow?.[0]||'—'}</b>.</div>`}${ILL.sectors()}<div class="foot">${(s.n/Math.max(s.days,1)).toFixed(1).replace('.',',')} secteurs par jour de vol en moyenne.</div>`));
+
+ if(s.pax){const avg=s.pax/Math.max(s.paxN,1),M=s.paxMax;out.push(slide('pax',`<div class="k">À bord de tes vols</div><div class="big fit pop">${nf(s.pax)}</div><div class="mid">passagers transportés.</div><div class="sub">${nf(avg)} en moyenne par vol. Le plus rempli : <b>${esc(code(M.from))} → ${esc(code(M.to))}</b> avec ${M.pax} passagers, le ${fdate(M.d)}.</div>${ILL.cabin(Math.min(avg/186,1))}`))}
+
+ if(s.km>0){const laps=s.km/40075;out.push(slide('dist',`<div class="k">Distance parcourue</div><div class="big fit pop">${nf(s.km)} km</div><div class="sub">${nf(s.nm)} NM, soit <b>${laps>=1?laps.toFixed(1).replace('.',',')+' fois':Math.round(laps*100)+' %'}</b> le tour de la Terre.</div>${ILL.globe(laps,th.arc)}<div class="foot">${s.km>=384400?`Tu aurais pu aller sur la Lune (et ${Math.round(s.km/384400*100-100)} % de rab).`:`${Math.round(s.km/384400*100)} % du chemin vers la Lune.`}</div>`))}
+
+ const md=Math.max(...s.dest.slice(0,5).map(d=>d[1]),1);
+ out.push(slide('airports',`<div class="k">${s.base?`Depuis ta base de ${esc(s.base)}`:'Tes escales'}</div><div class="mid fit pop">${nf(s.airports.length)} aéroports</div>${s.countries?`<div class="sub">dans <b>${s.countries} pays</b> différents.</div>`:''}<div class="k" style="margin-top:8px">Tes destinations n° 1</div><ol class="list">${s.dest.slice(0,5).map((d,i)=>`<li><span class="r">${i+1}</span><span>${esc(d[0])}<span class="x">${esc(city(d[0]))}</span><div class="hb"><b style="width:${d[1]/md*100}%"></b></div></span><span class="v">${d[1]}×</span></li>`).join('')}</ol><div class="foot">${s.dest[0]?`${esc(city(s.dest[0][0])||s.dest[0][0])} t'a vu atterrir ${s.dest[0][1]} fois.`:''}</div>`));
+
+ const mp=mapSVG(s,{col:th.arc,halo:th.c.map[0]});if(mp)out.push(slide('map',`<div class="k">Ta carte ${y}</div><div class="mid">${nf(s.routes.length)} routes différentes.</div><div class="mapbox">${mp}</div>`));
+
+ if(s.routes.length)out.push(slide('route',`<div class="k">Ta ligne favorite</div><div class="mid fit pop" style="font-size:clamp(40px,8vh,62px)">${esc(s.routes[0][0])}</div><div class="sub">Volée ${s.routes[0][1]} fois cette année.</div>${ILL.routes()}<ol class="list">${s.routes.slice(1,5).map((r,i)=>`<li><span class="r">${i+2}</span><span>${esc(r[0])}</span><span class="v">${r[1]}×</span></li>`).join('')}</ol>`));
+
+ const mv=s.useMin?s.month:s.msec,mm=Math.max(...mv,1);
+ const mlab=v=>s.useMin?Math.round(v/60)+' h':v;
+ out.push(slide('month',`<div class="k">Ton mois le plus chargé</div><div class="mid fit pop" style="font-size:clamp(44px,9vh,72px)">${MOL[s.topM]}</div><div class="sub">${s.useMin?fmtH(s.month[s.topM])+' de bloc et ':''}${s.msec[s.topM]} secteurs. Le planning ne t'a pas épargné.</div><div class="months" style="margin-top:auto">${mv.map((v,i)=>`<div class="${i===s.topM?'top':''}">${i===s.topM?`<em>${mlab(v)}</em>`:''}<b style="height:${v/mm*92}%"></b>${MO[i].slice(0,1).toUpperCase()}</div>`).join('')}</div>`,ILL.monthBg(isDk('month'))));
+
+ if(s.longest){const L=s.longest,Sh=s.shortest,dur=f=>f.min?fmtH(f.min):nf(f.nm)+' NM';
+  const row=(k,t,sub,ic)=>`<div class="rec"><div class="rh"><div><div class="k">${k}</div><div class="mid fit">${t}</div><div class="sub">${sub}</div></div>${ic}</div></div>`;
+  out.push(slide('records',`<div class="k">Les records</div>${row('Vol le plus long',`${esc(code(L.from))} → ${esc(code(L.to))}`,`${dur(L)} · le ${fdate(L.d)}`,ICO.up('#5fd3ff'))}${row('Vol le plus court',`${esc(code(Sh.from))} → ${esc(code(Sh.to))}`,`${dur(Sh)} · le ${fdate(Sh.d)}`,ICO.down('#5fd3ff'))}${s.bigDay?row('Ta plus grosse journée',`${s.bigDay.n} secteurs`,`le ${fdate(s.bigDay.d)}${s.bigDay.min?` · ${fmtH(s.bigDay.min)} de bloc`:''}`,ICO.day('#ffd23f')):''}${ILL.records()}`))}
+
+ if(s.punct){const P=s.punct,W=P.worst;out.push(slide('punct',`<div class="k">Ponctualité</div><div class="big fit pop" style="color:#3ef08a">${Math.round(P.on/P.n*100)} %</div><div class="mid">de départs à l'heure.</div><div class="sub">À 15 minutes près, sur ${nf(P.n)} vols. ${P.early?`Dont ${nf(P.early)} partis pile ou en avance. `:''}Ton plus gros retard : <b>${fmtH(W.d)}</b> sur ${esc(code(W.f.from))} → ${esc(code(W.f.to))}, le ${fdate(W.f.d)}.</div>${ILL.board(P.board)}`,ILL.night()))}
+
+ if(s.types.length||s.regs.length){const tt=s.types.slice(0,3),tot=s.n;
+  out.push(slide('fleet',`<div class="k">Ta flotte</div>${s.regs.length?`<div class="big fit pop">${s.regs.length}</div><div class="mid">avions différents pilotés.</div>`:''}${tt.length?`<ul class="list">${tt.map(t=>`<li><span class="r">${Math.round(t[1]/tot*100)}%</span><span>${esc(t[0])}<div class="hb"><b style="width:${t[1]/tot*100}%"></b></div></span><span class="v">${t[1]}</span></li>`).join('')}</ul>`:''}${ILL.fleet(isDk('fleet'))}${s.regs[0]?`<div class="sub">Ton avion fétiche : <b>${esc(s.regs[0][0])}</b>, ${s.regs[0][1]} vols ensemble.</div>`:''}`))}
+
+ const nightP=s.min?s.night/s.min:0;
+ if(s.night||s.pf!=null||s.early){out.push(slide('cockpit',`<div class="k">Côté cockpit</div><div class="grid2">${s.night?`<div><div class="k">De nuit</div><div class="mid fit">${Math.round(nightP*100)} %</div><div class="sub sm">${fmtH(s.night)}</div></div>`:''}${s.pf!=null?`<div><div class="k">Pilot Flying</div><div class="mid fit">${Math.round(s.pf/s.n*100)} %</div><div class="sub sm">${nf(s.pf)} secteurs aux commandes</div></div>`:''}${s.early?`<div style="grid-column:1/-1"><div class="k">Réveil le plus dur</div><div class="rh"><div class="mid fit">${String(Math.floor(s.early.out/60)).padStart(2,'0')}:${String(s.early.out%60).padStart(2,'0')}</div>${ICO.alarm()}</div><div class="sub sm">off-block le ${fdate(s.early.d)}, ${esc(code(s.early.from))} → ${esc(code(s.early.to))}</div></div>`:''}</div>${ILL.cockpit()}${s.night?`<div class="dn"><b style="width:${nightP*100}%"></b></div><div class="foot" style="margin-top:0">Part de nuit dans ton temps de vol</div>`:''}`))}
+
+ if(s.pics.length)out.push(slide('cap',`<div class="k">Ton commandant de bord le plus fréquent</div>${ILL.cap()}<div class="mid fit pop">${esc(s.pics[0][0])}</div><div class="sub">${s.pics[0][1]} secteurs ensemble. Et ${nf(s.pics.length)} CDB différents au total cette année.</div>`,ILL.capBg()));
+
+ const sum=[['Heures',s.min?nf(s.min/60)+' h':'—'],['Secteurs',nf(s.n)],['Distance',s.km?nf(s.km)+' km':'—'],s.pax?['Passagers',nf(s.pax)]:['Aéroports',nf(s.airports.length)],['Top destination',s.dest[0]?.[0]||'—'],['Route n° 1',s.routes[0]?.[0]||'—']];
+ const wm=mapSVG(s,{W:300,H:210,pad:40,col:th.sumArc,labels:false,landFill:'rgba(255,255,255,.07)',landStroke:'rgba(255,255,255,.16)'});
+ out.push(slide('sum',`<div class="k">${who}ton ${y} en un coup d'œil</div><div class="rh"><div class="mid fit" style="color:${th.accent};font-size:clamp(34px,6.5vh,50px)">Wrapped ${y}</div>${ICO.plane(th.accent)}</div><div class="tiles">${sum.map(r=>`<div class="tile"><div class="k">${r[0]}</div><div class="mid fit">${esc(r[1])}</div></div>`).join('')}</div>${wm?`<div class="mapbox sm">${wm}</div>`:'<div style="flex:1"></div>'}<button class="copy" id="cp">Copier le résumé</button><div class="foot" style="margin-top:0;text-align:center"><span id="cpm"></span> Fais une capture d'écran pour ta story ✈︎</div>`,ILL.night()));
+
+ S.summary=`Mon ${y} en vol ✈️\n`+sum.map(r=>`${r[0]} : ${r[1]}`).join('\n');
+ return out}
+
+/* shrink one-line texts until they fit their card */
+function fitAll(){for(const el of track.querySelectorAll('.fit')){el.style.fontSize='';let fs=parseFloat(getComputedStyle(el).fontSize),i=0;while(el.scrollWidth>el.clientWidth+1&&fs>16&&i++<50){fs*=.94;el.style.fontSize=fs.toFixed(1)+'px'}}}
+
+/* ---------- story viewer ---------- */
+const track=$('#track');let cur=0,N=0;
+function go(i){i=Math.max(0,Math.min(N-1,i));track.scrollTo({left:i*track.clientWidth})}
+function setBars(){[...$('#bars').children].forEach((b,j)=>b.classList.toggle('on',j<=cur))}
+track.addEventListener('scroll',()=>{const i=Math.round(track.scrollLeft/track.clientWidth);if(i!==cur){cur=i;setBars();const p=track.children[i]?.querySelector('.pop');if(p){p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}}},{passive:true});
+track.addEventListener('click',e=>{if(e.target.closest('button'))return;const r=track.getBoundingClientRect();go(cur+(e.clientX-r.left<r.width*.3?-1:1))});
+$('#prev').onclick=()=>go(cur-1);$('#next').onclick=()=>go(cur+1);
+document.addEventListener('keydown',e=>{if($('#story').classList.contains('hidden'))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1);if(e.key==='Escape')show('mapping')});
+$('#close').onclick=()=>show('mapping');
+const fitRO=new ResizeObserver(()=>{if(!$('#story').classList.contains('hidden'))fitAll()});fitRO.observe(track);
+
+function show(id){for(const x of['home','mapping','story'])$('#'+x).classList.toggle('hidden',x!==id);document.body.style.overflow=id==='story'?'hidden':''}
+
+function setTheme(th){
+ S.theme=th;
+ document.querySelectorAll('.th-btn').forEach(b=>b.classList.toggle('on',b.dataset.th===th));
+ $('#thName').textContent=THEMES[th].name;
+ if(S.lastStats&&!$('#story').classList.contains('hidden')){
+  const keep=cur;
+  const sl=build(S.lastStats);N=sl.length;track.innerHTML=sl.join('');
+  $('#bars').innerHTML=sl.map(()=>'<i><b></b></i>').join('');
+  cur=Math.min(keep,N-1);track.scrollLeft=cur*track.clientWidth;setBars();
+  requestAnimationFrame(fitAll);bindCopy();
+ }
+}
+document.querySelectorAll('.th-btn').forEach(b=>b.onclick=()=>setTheme(b.dataset.th));
+$('#thCycle').onclick=()=>{const keys=Object.keys(THEMES);setTheme(keys[(keys.indexOf(S.theme)+1)%keys.length])};
+
+function bindCopy(){const cp=$('#cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(S.summary);$('#cpm').textContent='Copié !'}catch{$('#cpm').textContent='Copie refusée par le navigateur'}}}
+
+$('#go').onclick=()=>{
+ $('#err2').textContent='';const y=$('#year').value;
+ if(!y||!S.flights.length){$('#err2').textContent='Aucun vol reconnu : il faut au moins les colonnes Date, Départ et Arrivée.';return}
+ S.name=$('#pname').value.trim();
+ const s=stats(y);if(s.n<1){$('#err2').textContent='Aucun vol pour cette année.';return}
+ S.lastStats=s;
+ const sl=build(s);N=sl.length;cur=0;track.innerHTML=sl.join('');
+ $('#bars').innerHTML=sl.map(()=>'<i><b></b></i>').join('');
+ $('#thName').textContent=THEMES[S.theme].name;
+ show('story');track.scrollLeft=0;setBars();track.focus();
+ requestAnimationFrame(fitAll);document.fonts&&document.fonts.ready.then(fitAll);
+ bindCopy()};
+
+/* ---------- input ---------- */
+const drop=$('#drop'),fi=$('#file');
+fi.onchange=()=>fi.files[0]&&readFile(fi.files[0]);
+drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fi.click()}});
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)readFile(f)});
+$('#back1').onclick=()=>{fi.value='';show('home')};
+
+/* ---------- demo logbook (sample data) ---------- */
+$('#demo').onclick=async()=>{
+ await apReady;await landReady;let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,pick=a=>a[Math.floor(rnd()*a.length)];
+ const D=[['LGW',9],['LTN',6],['BSL',4],['GVA',5],['CDG',4],['ORY',3],['AMS',3],['BER',3],['MXP',2],['BCN',3],['PMI',2],['ATH',4],['JTR',3],['JMK',3],['CFU',2],['HER',3],['RHO',2],['OLB',3],['CTA',4],['PMO',3],['BRI',2],['MAN',2],['EDI',1],['BRS',2],['NCE',2],['LYS',1],['LIS',1],['MLA',2],['TLV',1],['HRG',1]];
+ const bag=D.flatMap(([c,w])=>Array(w).fill(c)),regs=['OE-INA','OE-INB','OE-IND','OE-ICF','OE-IJH','OE-IVK','OE-IZQ','OE-LSA','OE-LSD','OE-LKB'],caps=['M. Rossi','G. Esposito','L. Bianchi','F. Moreau','A. Conti','S. Romano','P. Dubois','C. Ricci'];
+ const K=Object.keys(COLS),L=[K.map(k=>COLS[k]).join('\t')];
+ const end=new Date(2026,11,6);let on=0,off=0;const hh=m=>String(Math.floor(((m%1440)+1440)%1440/60)).padStart(2,'0')+':'+String(((m%60)+60)%60).padStart(2,'0');
+ for(let d=new Date(2026,0,2);d<=end;d.setDate(d.getDate()+1)){
+  if(off>0){off--;continue}if(on>=5){on=0;off=3+(rnd()<.4?1:0);continue}on++;
+  const late=rnd()<.45,legs=rnd()<.7?2:4;let t=late?(13*60+Math.floor(rnd()*180)):(5*60+15+Math.floor(rnd()*90));
+  const reg=pick(regs),type=/OE-I[NJVZ]/.test(reg)?'A20N':'A320',cap=pick(caps);
+  for(let k=0;k<legs/2;k++){const dst=pick(bag);
+   for(const[a,b]of[['NAP',dst],[dst,'NAP']]){const dist=nm(a,b),blk=Math.round(dist/7.3+22+rnd()*12),delay=rnd()<.7?-Math.floor(rnd()*6):Math.floor(rnd()*70);
+    const night=late&&k===legs/2-1&&b==='NAP'?Math.min(blk,Math.round(blk*.6)):0,pf=rnd()<.5,day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const v={date:day,from:a,to:b,flt:'EJU'+(4000+Math.floor(rnd()*900)),pic:cap,sOut:hh(t-delay),out:hh(t),dist:dist.toFixed(1).replace('.',','),total:hh(blk),night:night?hh(night):'',toD:pf&&!late?1:'',toN:pf&&late?1:'',ldgD:pf&&!night?1:'',ldgN:pf&&night?1:'',pf:pf?1:'',pax:150+Math.floor(rnd()*37),reg,type};
+    L.push(K.map(k=>v[k]).join('\t'));t+=blk+40}}}
+ const rows=parseTab(L.join('\n')),idx={};K.forEach((k,i)=>idx[k]=i);start(rows,idx,'exemple-logten.txt');$('#pname').value='Alex';
+ $('#fileinfo').textContent+=' · données d\'exemple fictives'};
+}
+</script>
+</body>
+</html>
