@@ -1087,7 +1087,7 @@ function parseRoster(pages0,{prefix='U2',tzOf=()=>null}={}){
   const dates=items.filter(i=>i.x<60&&/^\d{2}\/\d{2}\/\d{4}/.test(i.s)).sort((a,b)=>b.y-a.y);
   /* crew lists: a new list starts at a CP line that follows a non-CP line; each list belongs to the nearest date */
   const crew=items.filter(i=>i.x>600&&/^(CP|FO|SO|PU|FA|CC|PAX)\b|^(SR|LR)$|^[A-Z][A-Za-z' ()-]+$/.test(i.s)&&i.x<700).sort((a,b)=>b.y-a.y),groups=[];
-  for(const l of crew){const g=groups.at(-1);if(!g||(/^CP - /.test(l.s)&&!/^CP - /.test(g.lines.at(-1).s)))groups.push({lines:[l]});else g.lines.push(l)}
+  for(const l of crew){const g=groups.at(-1);if(!g||(/^CP - (?!PAX)/.test(l.s)&&!/^CP - /.test(g.lines.at(-1).s)))groups.push({lines:[l]});else g.lines.push(l)}/* crew travelling as passengers (CP - PAX …) close the same list, they do not start a new one */
   groups.forEach(g=>{const c=(g.lines[0].y+g.lines.at(-1).y)/2;g.date=dates.reduce((b,d)=>Math.abs(d.y-c)<Math.abs(b.y-c)?d:b,dates[0])});
   dates.forEach((dt,k)=>{
    const top=k?(dates[k-1].y+dt.y)/2:1e9,bot=dates[k+1]?(dt.y+dates[k+1].y)/2:-1e9,inB=i=>i.y<top&&i.y>=bot;
@@ -2239,7 +2239,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='243';
+const APP_V='244';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
