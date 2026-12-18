@@ -944,7 +944,9 @@ window.I18N={
 "Signalement": "Report",
 "Compte signalé :": "Reported account:",
 "Ce qui pose problème :": "What’s wrong:",
-"Positions des avions :": "Aircraft positions:"
+"Positions des avions :": "Aircraft positions:",
+"Partielle": "Partial",
+"trace": "track"
 },
 "it": {
 "janvier": "gennaio",
@@ -1908,6 +1910,8 @@ window.I18N={
 "Signalement": "Segnalazione",
 "Compte signalé :": "Account segnalato:",
 "Ce qui pose problème :": "Qual è il problema:",
-"Positions des avions :": "Posizioni degli aerei:"
+"Positions des avions :": "Posizioni degli aerei:",
+"Partielle": "Parziale",
+"trace": "traccia"
 }
 };

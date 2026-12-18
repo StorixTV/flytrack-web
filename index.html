@@ -322,7 +322,10 @@ function mapSVG(routes,o={}){
  for(const r of LAND){if(r.b[2]<lonL||r.b[0]>lonR||r.b[1]<latB||r.b[3]>latT)continue;let d='',lx=-99,ly=-99;
   for(let i=0;i<r.p.length;i+=2){const[x,y]=pj(r.p[i],r.p[i+1]);if(i&&Math.abs(x-lx)<2.5&&Math.abs(y-ly)<2.5)continue;d+=(d?'L':'M')+x.toFixed(0)+' '+y.toFixed(0);lx=x;ly=y}land+=d+'Z'}
  const mx=Math.max(...routes.map(r=>r[2]),1);let arcs='',glow='';
- if(o.track&&o.track.length>1)arcs=`<path d="${o.track.map((p,i)=>{const[x,y]=pj(p[1],p[0]);return(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}).join('')}" stroke-width="${o.w||2}" stroke-linejoin="round"/>`;
+ if(o.track&&o.track.length>1){arcs=`<path d="${o.track.map((p,i)=>{const[x,y]=pj(p[1],p[0]);return(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}).join('')}" stroke-width="${o.w||2}" stroke-linejoin="round"/>`;
+  /* the part not seen (trail starting in the air or ending before the arrival): dashed from and to the airports */
+  const A=ap(routes[0]?.[0]),B=ap(routes[0]?.[1]),dash=(c,p)=>{if(!c||hav(p,[c.lat,c.lon])<=13)return'';const[ax,ay]=pj(c.lon,c.lat),[bx,by]=pj(p[1],p[0]);return`<path d="M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}" stroke-width="${(o.w||2)*.8}" stroke-dasharray="3 5" stroke-linecap="round" opacity=".55"/>`};
+  if(routes.length===1)arcs+=dash(A,o.track[0])+dash(B,o.track.at(-1))}
  else for(const[a,b,n]of routes){const A=ap(a),B=ap(b);if(!A||!B||A===B)continue;if((o.planes||[]).some(p=>p.at&&p.trail?.length>1&&p.from===a&&p.to===b))continue;/* real trail drawn: no planned arc */const[ax,ay]=pj(A.lon,A.lat),[bx,by]=pj(B.lon,B.lat),dx=bx-ax,dy=by-ay,bend=o.bend||.18;
   const dd=`M${ax.toFixed(1)} ${ay.toFixed(1)}Q${((ax+bx)/2-dy*bend).toFixed(1)} ${((ay+by)/2+dx*bend).toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`,sw=+(o.w||(.9+2.1*n/mx));
   arcs+=`<path d="${dd}" stroke-width="${sw.toFixed(1)}" stroke-opacity="${o.w?1:(.3+.7*n/mx).toFixed(2)}"/>`;glow+=`<path d="${dd}" stroke-width="${(sw*4+2).toFixed(1)}"/>`}
@@ -531,9 +534,13 @@ const TRK=new Map();
 async function loadTracks(){try{const all=await tx('readonly',st=>st.getAll(),'tracks');TRK.clear();all.forEach(t=>TRK.set(t.fk,t.pts))}catch(e){}}
 /* a landed flight's ADS-B trail (kept a few days on the server) as a track, before the pilot's app saves it:
    same shape as the server's tracks (lat, lon, alt/100, speed, minutes since the first point), only when watched from the take-off */
-const trailPts=t=>t&&t.length>=10&&+t[0][2]<100?t.map(e=>[e[0],e[1],e[2],e[3],Math.round((e[4]-t[0][4])/6e4)]):null;
+/* a trail is shown even when it starts in the air or stops before landing (sources refusing for a while):
+   the missing ends are drawn dashed from and to the airports */
+const trailPts=t=>t&&t.length>=3?t.map(e=>[e[0],e[1],e[2],e[3],Math.round((e[4]-t[0][4])/6e4)]):null;
 const trackOf=f=>TRK.get(fk(f))||(f.flt?trailPts(myLiveOf(f.flt,f.d)?.trail):null);
 const hav=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*3440.065*Math.asin(Math.sqrt(x))};
+/* a track that does not start at the departure or end at the arrival (more than 13 NM away) */
+const partialTrk=(t,from,to)=>{const A=ap(from),B=ap(to),far=(p,c)=>!c||hav(p,[c.lat,c.lon])>13;return!!t?.length&&(far(t[0],A)||far(t.at(-1),B))};
 const trackStats=t=>{let d=0;for(let i=1;i<t.length;i++)d+=hav(t[i-1],t[i]);return{dist:d,maxAlt:Math.max(...t.map(p=>p[2]||0)),maxGs:Math.max(...t.map(p=>p[3]||0))}};
 function simplifyTrack(pos){const P=pos.filter(p=>p.latitude!=null&&p.longitude!=null).map(p=>[+p.latitude.toFixed(4),+p.longitude.toFixed(4),p.altitude||0,p.groundspeed||0,Date.parse(p.timestamp)]);
  if(!P.length)return[];const t0=P[0][4],n=Math.ceil(P.length/250);return P.filter((p,i)=>i%n===0||i===P.length-1).map(p=>[p[0],p[1],p[2],p[3],Math.round((p[4]-t0)/6e4)])}
@@ -802,7 +809,18 @@ function viewPrefsAdv(){const ex=exclSet().size;
   +prefBtn('settings',_t('Données et import'),_t('Export LogTen, photos, ton nom, FlightAware'))
   +prefBtn('lightagain',_t('Avions dans les statistiques'),ex?ex+_tp(ex,' retiré',' retirés')+_t(' · revoir la suggestion'):_t('Tous tes avions comptent'))
   +prefBtn('health',_t('Santé du logbook'),_t('Doublons, champs manquants')).replace(/border-bottom:1px solid var\(--line\);?/,''),_t('Pour retirer un seul avion, ouvre-le dans le Hangar.'))}
+ ${prefSec('Test ADS-B',prefBtn('adsbtest','Tester l’historique des traces',S.adsbTest?.busy?'Test en cours…':'Depuis ce téléphone, sur ton dernier avion').replace(/border-bottom:1px solid var\(--line\);?/,'')+(S.adsbTest?.out?`<pre style="white-space:pre-wrap;font:12px/1.45 var(--mono);margin:10px 0 0;user-select:text">${esc(S.adsbTest.out)}</pre>`:''),'Test temporaire : il ne modifie rien.')}
  </div>`}
+/* temporary test: can this device read the day's full trace of an aircraft from the free ADS-B sites? */
+async function adsbTest(){if(S.adsbTest?.busy)return;S.adsbTest={busy:1,out:''};render();const L=[],log=s=>{L.push(s);S.adsbTest.out=L.join('\n');render()};
+ try{const f=[...S.flights].reverse().find(f=>f.reg&&/^[A-Z0-9]{1,2}-?[A-Z0-9]{2,5}$/.test(f.reg)),reg=(f?.reg||'OE-IJO').toUpperCase();log('Avion : '+reg+(f?' (vol du '+f.d+')':''));
+  const tm=async(u,o={})=>{const c=new AbortController(),k=setTimeout(()=>c.abort(),12000);try{return await fetch(u,{...o,signal:c.signal})}finally{clearTimeout(k)}};
+  let hex=null;try{const r=await tm('https://api.adsbdb.com/v0/aircraft/'+encodeURIComponent(reg));const j=await r.json();hex=j?.response?.aircraft?.mode_s?.toLowerCase()||null;log('adsbdb '+r.status+' → hex '+(hex||'?'))}catch(e){log('adsbdb erreur : '+e.message)}
+  if(!hex){log('Pas de code hex, test arrêté.');return}
+  for(const[n,b]of[['adsb.lol','https://adsb.lol'],['adsb.fi','https://globe.adsb.fi'],['airplanes.live','https://globe.airplanes.live']])for(const kind of['full','recent']){const u=`${b}/data/traces/${hex.slice(-2)}/trace_${kind}_${hex}.json`;
+   try{const t0=Date.now(),r=await tm(u),txt=await r.text();let info='';try{const j=JSON.parse(txt),tr=j.trace||[],ts=+j.timestamp||0;info=` · ${tr.length} points`+(tr.length?` · ${new Date((ts+tr[0][0])*1000).toISOString().slice(11,16)}→${new Date((ts+tr.at(-1)[0])*1000).toISOString().slice(11,16)} UTC`:'')}catch{info=' · pas du JSON'}
+    log(`${n} ${kind} : ${r.status} · ${Math.round(txt.length/1024)} ko · ${Date.now()-t0} ms${info}`)}catch(e){log(`${n} ${kind} : erreur ${e.name==='AbortError'?'délai dépassé':e.message}`)}}}
+ catch(e){log('Erreur : '+e.message)}finally{S.adsbTest.busy=0;render()}}
 function viewProfile(){
  const F=S.flights,bs=base(F),types=tally(F,f=>f.type).map(t=>tname(t[0])),aps=new Set(F.flatMap(f=>[f.from,f.to])),n=pname();
  const row=(act,ic,t,s)=>`<button type="button" data-act="${act}" style="width:100%;border:0;background:none;display:flex;align-items:center;gap:12px;padding:12px 0;min-height:52px;text-align:left;border-bottom:1px solid var(--line)">${ic}<span style="flex:1"><b style="display:block;font-weight:600">${t}</b><span class="k" style="font-size:12px">${s}</span></span>${ico('chev',16,'var(--mute)')}</button>`;
@@ -2133,7 +2151,7 @@ const lateBadge=d=>d==null?'':Math.abs(d)<1?_t('à l’heure'):(d>0?'+':'−')+(
 /* the track section: altitude profile and three figures, the same for the pilot and his followers */
 function traceSec(t,from,to){if(!t||t.length<2)return'';const st=trackStats(t),gc=gcNM(from,to),ex=gc?st.dist-gc:0;
  return`<section class="sec"><h2>${_t('Trace')}</h2><div class="card" style="padding:14px 16px 10px">${altProfile(t)}</div>
-  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${[['FL'+String(Math.round(st.maxAlt/10)*10).padStart(3,'0'),_t('niveau max')],[nf(st.maxGs)+' kt',_t('vitesse sol max')],[nf(st.dist)+' NM',gc?(ex>=0?'+':'−')+nf(Math.abs(ex))+_t(' NM vs direct'):_t('volés')]].map(([v,l])=>`<div class="card" style="padding:12px"><b style="display:block;font:700 18px/1.1 var(--disp);white-space:nowrap">${v}</b><span class="k" style="font-size:12px">${l}</span></div>`).join('')}</div></section>`}
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${[['FL'+String(Math.round(st.maxAlt/10)*10).padStart(3,'0'),_t('niveau max')],[nf(st.maxGs)+' kt',_t('vitesse sol max')],partialTrk(t,from,to)?[_t('Partielle'),_t('trace')]:[nf(st.dist)+' NM',gc?(ex>=0?'+':'−')+nf(Math.abs(ex))+_t(' NM vs direct'):_t('volés')]].map(([v,l])=>`<div class="card" style="padding:12px"><b style="display:block;font:700 18px/1.1 var(--disp);white-space:nowrap">${v}</b><span class="k" style="font-size:12px">${l}</span></div>`).join('')}</div></section>`}
 function flightHero(o){const A=ap(o.from),B=ap(o.to);
  return`<div style="position:relative;height:240px">
  <div style="position:absolute;inset:20px 0 0">${o.map}</div>
@@ -2217,7 +2235,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='240';
+const APP_V='241';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
@@ -2783,6 +2801,7 @@ document.addEventListener('click',e=>{
   else if(a==='badgesall'){S.badgesAll=!S.badgesAll;render()}
   else if(a==='tologten'){sendToLogTen()}
   else if(a==='prefsadv'){S.page='prefsadv';render();window.scrollTo(0,0)}
+  else if(a==='adsbtest')adsbTest();
   else if(a==='prefsback'){const f=S.prefsFrom||{};S.page=f.page??null;if(f.tab)S.tab=f.tab;render();window.scrollTo(0,0)}
   else if(a==='rank'){store.set('flytrack.rank',myRank()===t.dataset.u?null:t.dataset.u);try{autoShare()}catch(x){}render()}
   else if(a==='apfmt'){store.set('flytrack.apfmt',t.dataset.u);render()}
