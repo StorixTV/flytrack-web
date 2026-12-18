@@ -386,10 +386,13 @@ const lateTxt=f=>{if(f.cx)return ('<span style="color:var(--amb);font-weight:700
 const lateMin=f=>{const d=f.ao??(held(f)?Math.max(f.eo??f.so,Date.now()):f.eo);return d!=null&&f.so!=null?Math.round((d-f.so)/6e4):0};
 function airFrac(f,now=Date.now()){const a=depT(f),b=arrT(f);if(a==null||b==null)return null;const up=a+10*6e4,dn=b-5*6e4;if(now<a||now>=b)return null;return dn>up?Math.max(0,Math.min(1,(now-up)/(dn-up))):.5}
 /* a flying plane for the maps: real ADS-B position and trail when the server has a fresh one, else estimated from the times */
-const livePos=f=>{const p=f?.lp;return p&&!p.ground&&p.at>Date.now()-10*6e4?p:null};
+/* tracks and real positions are not drawn for now (the free ADS-B sources leave too many gaps): planes move along
+   the great-circle arc from their real off-block and take-off times; ADS-B still gives the times and the status */
+const SHOW_TRACKS=false;
+const livePos=f=>{if(!SHOW_TRACKS)return null;const p=f?.lp;return p&&!p.ground&&p.at>Date.now()-10*6e4?p:null};
 /* signal lost for more than 10 min: the plane goes on from its last real position toward the destination,
    at the pace that brings it there at the estimated arrival (landing ≈ 5 min before on-block) */
-const estPos=f=>{const p=f?.lp,B=ap(f?.to),now=Date.now();if(!p||p.ground||livePos(f)||!B)return null;const t1=arrT(f)-5*6e4;if(!(now<t1+30*6e4))return null;
+const estPos=f=>{if(!SHOW_TRACKS)return null;const p=f?.lp,B=ap(f?.to),now=Date.now();if(!p||p.ground||livePos(f)||!B)return null;const t1=arrT(f)-5*6e4;if(!(now<t1+30*6e4))return null;
  const k=Math.max(0,Math.min(.98,(now-p.at)/Math.max(6e4,t1-p.at))),r=Math.PI/180,la=+p.lat+(B.lat-p.lat)*k,lo=+p.lon+(B.lon-p.lon)*k;
  const y=Math.sin((B.lon-p.lon)*r)*Math.cos(B.lat*r),x=Math.cos(p.lat*r)*Math.sin(B.lat*r)-Math.sin(p.lat*r)*Math.cos(B.lat*r)*Math.cos((B.lon-p.lon)*r);
  return{lat:la,lon:lo,trk:(Math.atan2(y,x)/r+360)%360,est:1,at:p.at}};
@@ -405,7 +408,7 @@ const lastSig=f=>Math.max(1,Math.round((Date.now()-f.lp.at)/6e4));
    maps, never added to the track (the server keeps airborne points only) */
 const gndPos=f=>{const p=f?.lp;return p&&p.ground&&p.at>Date.now()-10*6e4&&f.ai==null&&!f.cx&&!(f.lt?.length)?p:null};
 const gndTxt=p=>+p.gs>5?_t('roulage'):_t('au parking');
-const planeOf=f=>{const g=gndPos(f);if(g)return{from:f.from,to:f.to,t:0,at:g,gtxt:gndTxt(g)};const p=livePos(f)||estPos(f);return{from:f.from,to:f.to,t:airFrac(f)??0,...(p?{at:p}:{}),...(f.lt?.length>1?{trail:f.lt}:{})}};
+const planeOf=f=>{const g=gndPos(f);if(g)return{from:f.from,to:f.to,t:0,at:g,gtxt:gndTxt(g)};const p=livePos(f)||estPos(f);return{from:f.from,to:f.to,t:airFrac(f)??0,...(p?{at:p}:{}),...(SHOW_TRACKS&&f.lt?.length>1?{trail:f.lt}:{})}};
 /* a pilot not flying yet whose aircraft is already seen on the ground */
 const gndPlane=(st,label)=>{const f=st?.k!=='air'&&st?.next;return f&&gndPos(f)?{...planeOf(f),label:label?label+' · '+gndTxt(gndPos(f)):gndTxt(gndPos(f))}:null};
 const routesOf=F=>tally(F,f=>[f.from,f.to].sort().join('|')).map(([k,n])=>[...k.split('|'),n]);
@@ -549,8 +552,8 @@ async function loadTracks(){try{const all=await tx('readonly',st=>st.getAll(),'t
    same shape as the server's tracks (lat, lon, alt/100, speed, minutes since the first point), only when watched from the take-off */
 /* a trail is shown even when it starts in the air or stops before landing (sources refusing for a while):
    the missing ends are drawn dashed from and to the airports */
-const trailPts=t=>t&&t.length>=3?t.map(e=>[e[0],e[1],e[2],e[3],Math.round((e[4]-t[0][4])/6e4)]):null;
-const trackOf=f=>TRK.get(fk(f))||(f.flt?trailPts(myLiveOf(f.flt,f.d)?.trail):null);
+const trailPts=t=>SHOW_TRACKS&&t&&t.length>=3?t.map(e=>[e[0],e[1],e[2],e[3],Math.round((e[4]-t[0][4])/6e4)]):null;
+const trackOf=f=>!SHOW_TRACKS?null:TRK.get(fk(f))||(f.flt?trailPts(myLiveOf(f.flt,f.d)?.trail):null);
 const hav=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*3440.065*Math.asin(Math.sqrt(x))};
 /* a track that does not start at the departure or end at the arrival (more than 13 NM away) */
 const partialTrk=(t,from,to)=>{const A=ap(from),B=ap(to),far=(p,c)=>!c||hav(p,[c.lat,c.lon])>13;return!!t?.length&&(far(t[0],A)||far(t.at(-1),B))};
@@ -836,18 +839,7 @@ function viewPrefsAdv(){const ex=exclSet().size;
   +prefBtn('settings',_t('Données et import'),_t('Export LogTen, photos, ton nom, FlightAware'))
   +prefBtn('lightagain',_t('Avions dans les statistiques'),ex?ex+_tp(ex,' retiré',' retirés')+_t(' · revoir la suggestion'):_t('Tous tes avions comptent'))
   +prefBtn('health',_t('Santé du logbook'),_t('Doublons, champs manquants')).replace(/border-bottom:1px solid var\(--line\);?/,''),_t('Pour retirer un seul avion, ouvre-le dans le Hangar.'))}
- ${prefSec('Test ADS-B',prefBtn('adsbtest','Tester l’historique des traces',S.adsbTest?.busy?'Test en cours…':'Depuis ce téléphone, sur ton dernier avion').replace(/border-bottom:1px solid var\(--line\);?/,'')+(S.adsbTest?.out?`<pre style="white-space:pre-wrap;font:12px/1.45 var(--mono);margin:10px 0 0;user-select:text">${esc(S.adsbTest.out)}</pre>`:''),'Test temporaire : il ne modifie rien.')}
  </div>`}
-/* temporary test: can this device read the day's full trace of an aircraft from the free ADS-B sites? */
-async function adsbTest(){if(S.adsbTest?.busy)return;S.adsbTest={busy:1,out:''};render();const L=[],log=s=>{L.push(s);S.adsbTest.out=L.join('\n');render()};
- try{const f=[...S.flights].reverse().find(f=>f.reg&&/^[A-Z0-9]{1,2}-?[A-Z0-9]{2,5}$/.test(f.reg)),reg=(f?.reg||'OE-IJO').toUpperCase();log('Avion : '+reg+(f?' (vol du '+f.d+')':''));
-  const tm=async(u,o={})=>{const c=new AbortController(),k=setTimeout(()=>c.abort(),12000);try{return await fetch(u,{...o,signal:c.signal})}finally{clearTimeout(k)}};
-  let hex=null;try{const r=await tm('https://api.adsbdb.com/v0/aircraft/'+encodeURIComponent(reg));const j=await r.json();hex=j?.response?.aircraft?.mode_s?.toLowerCase()||null;log('adsbdb '+r.status+' → hex '+(hex||'?'))}catch(e){log('adsbdb erreur : '+e.message)}
-  if(!hex){log('Pas de code hex, test arrêté.');return}
-  for(const[n,b]of[['adsb.lol','https://adsb.lol'],['adsb.fi','https://globe.adsb.fi'],['airplanes.live','https://globe.airplanes.live']])for(const kind of['full','recent']){const u=`${b}/data/traces/${hex.slice(-2)}/trace_${kind}_${hex}.json`;
-   try{const t0=Date.now(),r=await tm(u),txt=await r.text();let info='';try{const j=JSON.parse(txt),tr=j.trace||[],ts=+j.timestamp||0;info=` · ${tr.length} points`+(tr.length?` · ${new Date((ts+tr[0][0])*1000).toISOString().slice(11,16)}→${new Date((ts+tr.at(-1)[0])*1000).toISOString().slice(11,16)} UTC`:'')}catch{info=' · pas du JSON'}
-    log(`${n} ${kind} : ${r.status} · ${Math.round(txt.length/1024)} ko · ${Date.now()-t0} ms${info}`)}catch(e){log(`${n} ${kind} : erreur ${e.name==='AbortError'?'délai dépassé':e.message}`)}}}
- catch(e){log('Erreur : '+e.message)}finally{S.adsbTest.busy=0;render()}}
 function viewProfile(){
  const F=S.flights,bs=base(F),types=tally(F,f=>f.type).map(t=>tname(t[0])),aps=new Set(F.flatMap(f=>[f.from,f.to])),n=pname();
  const row=(act,ic,t,s)=>`<button type="button" data-act="${act}" style="width:100%;border:0;background:none;display:flex;align-items:center;gap:12px;padding:12px 0;min-height:52px;text-align:left;border-bottom:1px solid var(--line)">${ic}<span style="flex:1"><b style="display:block;font-weight:600">${t}</b><span class="k" style="font-size:12px">${s}</span></span>${ico('chev',16,'var(--mute)')}</button>`;
@@ -1223,7 +1215,7 @@ function autoLogPlan(){const now=Date.now();let n=0;
 let myTrkAt=0;
 /* the server names a track after FlightAware's off-block; the logbook's off-block (typed in, or from the easyJet
    logbook) can differ by a few minutes: same date and route, off-block within 45 minutes is the same flight */
-function pullMyTracks(force){const now=Date.now();if(!sbOn()||!uid()||(!force&&now-myTrkAt<10*6e4))return;const lim=ymd(new Date(now-60*864e5));
+function pullMyTracks(force){if(!SHOW_TRACKS)return;const now=Date.now();if(!sbOn()||!uid()||(!force&&now-myTrkAt<10*6e4))return;const lim=ymd(new Date(now-60*864e5));
  const want=S.flights.filter(f=>f.d>=lim&&f.out!=null&&!TRK.has(fk(f))).slice(-60);if(!want.length)return;myTrkAt=now;
  sbReq(`/rest/v1/tracks?pilot=eq.${uid()}&fk=gte.${encodeURIComponent(want[0].d)}&select=fk`).then(L=>{const map=new Map();
   for(const f of want){const p=[f.d,f.from,f.to].join('|')+'|';let best=null,bd=46;
@@ -1835,7 +1827,7 @@ function shareData(){
 const SFK=['d','from','to','min','night','type','reg','flt','toD','toN','ldgD','ldgN','pax','dist','out','in','sOut','sIn','pf','p1us','dv','divTo','cont'];
 /* tracks already on the phone go to the account once each, so followers can see them without any FlightAware call */
 let tracksBusy=false;
-async function syncTracks(){
+async function syncTracks(){if(!SHOW_TRACKS)return;
  if(tracksBusy||!uid())return;const hm=store.get('flytrack.hist')||'all';if(hm==='none')return;tracksBusy=true;
  const up=new Set(store.get('flytrack.tup')||[]),lim=hm==='30'?ymd(new Date(Date.now()-30*864e5)):'0000',mine=new Set(S.flights.map(fk)),todo=[];
  for(const[k,pts]of TRK)if(!up.has(k)&&pts?.length>1&&k.slice(0,10)>=lim&&mine.has(k))todo.push({pilot:uid(),fk:k,pts});
@@ -2221,7 +2213,7 @@ function viewPilotFlight(){
  const f=withLive(SO.share?.flights,SO.live)[SO.pf];if(!f){S.page='pilot';return viewPilot()}
  const now=Date.now(),dep=depT(f),arr=arrT(f),done=arr!=null&&arr<=now,air=dep<=now&&!done;
  const stLine=f.cx?lateTxt(f):air?`<span style="display:inline-flex;align-items:center;gap:7px;color:var(--good);font-weight:700"><span class="live"></span><span class="livetxt">${_t('En vol en ce moment')}</span></span>`:done?('<span class="k">'+_t('Vol terminé')+'</span>'):'';
- const T=(f.tk&&SO.trk?.key===f.tk?SO.trk.pts:null)||(done&&!f.cx?trailPts(f.lt):null);if(f.tk&&SO.trk?.key!==f.tk)setTimeout(()=>loadTrk(f.tk));
+ const T=SHOW_TRACKS?(f.tk&&SO.trk?.key===f.tk?SO.trk.pts:null)||(done&&!f.cx?trailPts(f.lt):null):null;if(SHOW_TRACKS&&f.tk&&SO.trk?.key!==f.tk)setTimeout(()=>loadTrk(f.tk));
  const A0=f.ao??(!f.cx&&f.eo!=null?f.eo:null),A1=f.ai??(!f.cx&&f.ei!=null?f.ei:null);
  return flightHero({from:f.from,to:f.to,back:'data-sact="pfback"',label:(f.flt?f.flt+' · ':'')+(f.so?fdate(ymd(new Date(f.so))):'').toUpperCase(),status:stLine,
    map:zmap([[f.from,f.to,T?0:1]],{W:390,H:220,pad:60,w:2.6,bend:.22,big:true,track:T||undefined,planes:air&&airFrac(f)!=null?[planeOf(f)]:null},'pfz','position:absolute;inset:0')})+`
@@ -2254,7 +2246,7 @@ function histTimes(r){const t=r[6];if(!t)return'';const[so,si,ao,ai]=t,d0=msOf(r
  return`<section class="card" style="padding:18px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:12px">${cell(_t('Départ'),A0,S0,r[1],ld)}${cell(_t('Arrivée'),A1,S1,r[2],la)}</div>${msg?`<p style="margin:0;font-size:14px">${msg}</p>`:''}</section>${dur}`}
 function viewHistFlight(){
  const r=(SO.share?.history||[])[SO.hf];if(!r){S.page=SO.hprev||null;return S.page==='pilot'?viewPilot():viewFollowerHome()}
- const key=r[5];if(key&&SO.trk?.key!==key)setTimeout(()=>loadTrk(key));const T=(key&&SO.trk?.key===key?SO.trk.pts:null)||(r[4]?trailPts((SO.live||[]).find(l=>{const[n,so]=String(l.fk).split('|');return n===r[4]&&+so>0&&new Date(+so).toISOString().slice(0,10)===r[0]})?.trail):null);
+ const key=SHOW_TRACKS?r[5]:null;if(key&&SO.trk?.key!==key)setTimeout(()=>loadTrk(key));const T=(key&&SO.trk?.key===key?SO.trk.pts:null)||(r[4]?trailPts((SO.live||[]).find(l=>{const[n,so]=String(l.fk).split('|');return n===r[4]&&+so>0&&new Date(+so).toISOString().slice(0,10)===r[0]})?.trail):null);
  const ph=histPh(r),t=r[6]||[],base=msOf(r[0],t[2]??t[0]),at=m=>{if(m==null||base==null)return null;let x=msOf(r[0],m);if(x<base-6*36e5)x+=864e5;return x};
  const S0=at(t[0]),S1=at(t[1]),A0=at(t[2]),A1=at(t[3]);
  return flightHero({from:r[1],to:r[2],back:'data-sact="hback"',label:(r[4]?r[4]+' · ':'')+fdate(r[0]).toUpperCase(),
@@ -2276,7 +2268,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='254';
+const APP_V='255';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
@@ -2844,7 +2836,6 @@ document.addEventListener('click',e=>{
   else if(a==='badgesall'){S.badgesAll=!S.badgesAll;render()}
   else if(a==='tologten'){sendToLogTen()}
   else if(a==='prefsadv'){S.page='prefsadv';render();window.scrollTo(0,0)}
-  else if(a==='adsbtest')adsbTest();
   else if(a==='prefsback'){const f=S.prefsFrom||{};S.page=f.page??null;if(f.tab)S.tab=f.tab;render();window.scrollTo(0,0)}
   else if(a==='rank'){store.set('flytrack.rank',myRank()===t.dataset.u?null:t.dataset.u);try{autoShare()}catch(x){}render()}
   else if(a==='apfmt'){store.set('flytrack.apfmt',t.dataset.u);render()}
