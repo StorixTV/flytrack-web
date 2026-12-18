@@ -362,7 +362,17 @@ const nearAp=(lat,lon,km=40)=>{if(!APL){const seen=new Set();APL=[];for(const a 
  let best=null,bd=km;for(const a of APL){const dLat=(a.lat-lat)*111,dLon=(a.lon-lon)*111*Math.cos(lat*Math.PI/180),d=Math.hypot(dLat,dLon);if(d<bd){bd=d;best=a}}return best};
 const divOf=(f,L)=>{if(L.diverted&&L.to&&ap(L.to)&&ap(L.to)!==ap(f.to))return ap(L.to).icao;const p=L._l,B=ap(f.to);if(!p||!B)return null;
  const dLat=(B.lat-p.lat)*111,dLon=(B.lon-p.lon)*111*Math.cos(p.lat*Math.PI/180);if(Math.hypot(dLat,dLon)<25)return null;const a=nearAp(+p.lat,+p.lon);return a&&a!==B?a.icao:null};
-const withLive=(fl,live)=>{const M=new Map((live||[]).map(l=>[l.fk,{...(l.data||{}),_p:l.pos||null,_t:l.trail||null,_l:l.land_pos||null}]));return(fl||[]).map(f=>{const L=M.get(f.flt+'|'+f.so);if(!L)return f;
+/* a late arrival pushes the next leg on the same aircraft: it cannot leave before the on-block (real or estimated)
+   plus a 30 min turnaround. Shown like any estimate (planned time struck out), and replaced by the real off-block */
+const TURN_MIN=30;
+function cascade(L){const o=L.map((f,i)=>[f,i]).filter(([f])=>f.so!=null).sort((a,b)=>a[0].so-b[0].so);
+ for(let k=1;k<o.length;k++){const f=o[k][0];if(f.ao!=null||f.cx||f.pos)continue;
+  let p=null;for(let j=k-1;j>=0;j--){const x=o[j][0];if(f.so-x.so>16*36e5)break;if(!x.cx&&!x.pos&&x.to===f.from){p=x;break}}
+  if(!p||(p.reg&&f.reg&&p.reg!==f.reg))continue;const pa=p.ai??p.ei;if(pa==null)continue;
+  const e=pa+TURN_MIN*6e4;if(e>f.so&&e>(f.eo??0)){const nf={...f,eo:e,ei:Math.max(f.ei??0,(f.si??f.so)+(e-f.so))};o[k][0]=nf;L[o[k][1]]=nf}}
+ return L}
+const withLive=(fl,live)=>cascade(withLive0(fl,live));
+const withLive0=(fl,live)=>{const M=new Map((live||[]).map(l=>[l.fk,{...(l.data||{}),_p:l.pos||null,_t:l.trail||null,_l:l.land_pos||null}]));return(fl||[]).map(f=>{const L=M.get(f.flt+'|'+f.so);if(!L)return f;
  return{...f,reg:f.reg||L.reg||undefined,lp:L._p,lt:L._t,ao:f.ao??L.ao??L.off??null,ai:f.ai??L.ai??L.on??null,eo:L.eo??null,ei:L.ei??null,cx:L.cancelled?1:0,...(()=>{const dv=divOf(f,L);return{div:f.div||(L.diverted||dv?1:0),divTo:f.divTo||dv||undefined}})()}})};
 /* ADS-B still sees the aircraft at the gate and no off-block: not gone yet, whatever the estimate said */
 /* ... and with no signal at all (no off-block, never seen flying by ADS-B) once the planned or estimated time has
@@ -2264,7 +2274,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='250';
+const APP_V='251';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
