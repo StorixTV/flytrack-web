@@ -956,7 +956,15 @@ window.I18N={
 "pas assez de départs": "not enough departures",
 "atterrissage par toi": "landing by you",
 "atterrissages par toi": "landings by you",
-"atterrissage": "landing"
+"atterrissage": "landing",
+"Statistiques partagées": "Shared statistics",
+"Partielles : heures par mois, destinations, records. Complètes : tout l’onglet Stats, sauf l’équipage": "Partial: hours per month, destinations, records. Full: the whole Stats tab, except crew",
+"Aucune": "None",
+"Partielles": "Partial",
+"Complètes": "Full",
+"Impossible de charger ses statistiques.": "Couldn’t load their statistics.",
+"Ses statistiques complètes ne sont pas encore disponibles.": "Their full statistics aren’t available yet.",
+"Impossible d’afficher ses statistiques.": "Couldn’t show their statistics."
 },
 "it": {
 "janvier": "gennaio",
@@ -1932,6 +1940,14 @@ window.I18N={
 "pas assez de départs": "partenze insufficienti",
 "atterrissage par toi": "atterraggio tuo",
 "atterrissages par toi": "atterraggi tuoi",
-"atterrissage": "atterraggio"
+"atterrissage": "atterraggio",
+"Statistiques partagées": "Statistiche condivise",
+"Partielles : heures par mois, destinations, records. Complètes : tout l’onglet Stats, sauf l’équipage": "Parziali: ore al mese, destinazioni, record. Complete: tutta la scheda Statistiche, tranne l’equipaggio",
+"Aucune": "Nessuna",
+"Partielles": "Parziali",
+"Complètes": "Complete",
+"Impossible de charger ses statistiques.": "Impossibile caricare le sue statistiche.",
+"Ses statistiques complètes ne sont pas encore disponibles.": "Le sue statistiche complete non sono ancora disponibili.",
+"Impossible d’afficher ses statistiques.": "Impossibile mostrare le sue statistiche."
 }
 };
