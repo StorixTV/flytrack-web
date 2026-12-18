@@ -46,7 +46,7 @@ button{cursor:pointer}
 .sec>h2 small{font-weight:500;font-size:13px;color:var(--mute)}
 .card{background:var(--surf);border-radius:18px}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.row3>div+div{border-left:1px solid var(--line);padding-left:12px}
+.row3>div{padding-right:10px}.row3>div+div{border-left:1px solid var(--line);padding-left:12px}
 .row3 b{display:block;font:700 26px/1 var(--disp);white-space:nowrap}
 .row3 span{display:block;margin-top:4px;font-size:12px;color:var(--mute)}
 .bar{height:6px;border-radius:3px;background:var(--bd);overflow:hidden}.bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
@@ -1414,7 +1414,11 @@ function viewMap(F0,X){X=X||{};const O=!!X.other;
   </div>
   <div class="row3"><div><b style="font-size:22px">${arr.length}</b><span>${_t('arrivées')}</span></div><div><b class="mono" style="font-size:22px">${fromB?hm(fromB.min).replace(/^0/,''):'—'}</b><span>${fromB?_t('record depuis ')+esc(code(bs)):(O?_t('pas de vol depuis sa base'):_t('pas de vol depuis ta base'))}</span></div>${O?`<div><b style="font-size:22px">${T.length}</b><span>${_t('vols')}</span></div>`:`<div><b style="font-size:22px">${new Set(T.map(f=>f.pic).filter(Boolean)).size}</b><span>${_t('CDB différents')}</span></div>`}</div>
   <p class="k">${rk>=0&&rk<3?`${_t('Destination n°')} ${rk+1}${fl==='y'?_t(' en ')+yr:''} · `:''}${T.length?_t('depuis le ')+fdate(T[0].d):''}</p>
-  <div id="mextra" style="display:flex;flex-direction:column;gap:12px"><h3 style="margin:6px 0 0;font-size:14px">${_t('Routes')}</h3><div>${rts.map(([k,n])=>`<p style="margin:0;display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span class="mono" style="font-weight:700">${esc(k)}</span><span class="k">${n}×</span></p>`).join('')}</div>
+  <div id="mextra" style="display:flex;flex-direction:column;gap:12px">${(()=>{/* departures from here: on time = off-block at most 15 min after the planned time; landings made here by the pilot */
+   const D=T.filter(f=>f.from===sel&&f.sOut!=null&&f.out!=null).map(f=>((f.out-f.sOut+720+1440)%1440)-720),L=arr.filter(f=>f.ldgD!=null||f.ldgN!=null),nl=L.reduce((a,f)=>a+(+f.ldgD||0)+(+f.ldgN||0),0),nn=L.reduce((a,f)=>a+(+f.ldgN||0),0);
+   if(D.length<3&&!L.length)return'';const ok=D.filter(d=>d<=15).length,avg=D.length?Math.round(D.reduce((a,d)=>a+Math.max(d,0),0)/D.length):0;
+   return`<h3 style="margin:6px 0 0;font-size:14px">${L.length?_t('Ponctualité et atterrissages'):_t('Ponctualité')}</h3><div class="row3">${D.length>=3?`<div><b style="font-size:22px">${Math.round(ok/D.length*100)} %</b><span>${_t('à l’heure (15 min)')}</span></div><div><b style="font-size:22px">${avg} min</b><span>${_t('retard moyen')} · ${D.length} ${_tp(D.length,'départ','départs')}</span></div>`:`<div><b style="font-size:22px">—</b><span>${_t('pas assez de départs')}</span></div><div></div>`}${L.length?`<div><b style="font-size:22px">${nl}</b><span>${O?_tp(nl,'atterrissage','atterrissages'):_tp(nl,'atterrissage par toi','atterrissages par toi')}${nn?` · ${nn} ${_t('de nuit')}`:''}</span></div>`:'<div></div>'}</div>`})()}
+  <h3 style="margin:6px 0 0;font-size:14px">${_t('Routes')}</h3><div>${rts.map(([k,n])=>`<p style="margin:0;display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span class="mono" style="font-weight:700">${esc(k)}</span><span class="k">${n}×</span></p>`).join('')}</div>
   <h3 style="margin:6px 0 0;font-size:14px">${O?_t('Ses'):_t('Tes')} ${_t('vols ici')} <small class="k">${T.length}</small></h3><div>${[...T].reverse().slice(0,40).map(f=>`<button type="button" ${O?`data-sact="hflight" data-u="${f.hi}"`:`data-flight="${f.id}"`} style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;display:flex;justify-content:space-between;padding:10px 0;min-height:44px;text-align:left"><span class="mono" style="font-weight:700">${esc(code(f.from))} → ${esc(code(f.to))}</span><span class="k">${fdate(f.d)}</span></button>`).join('')}</div></div>
   </section>`}
  return`<div style="position:fixed;inset:0;left:50%;transform:translateX(-50%);width:100%;max-width:440px">
@@ -2240,7 +2244,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='245';
+const APP_V='246';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>

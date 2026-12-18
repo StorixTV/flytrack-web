@@ -948,7 +948,15 @@ window.I18N={
 "Partielle": "Partial",
 "trace": "track",
 "supposée, comme l’étape d’avant": "assumed, same as the previous leg",
-"supposé, comme l’étape d’avant": "assumed, same as the previous leg"
+"supposé, comme l’étape d’avant": "assumed, same as the previous leg",
+"Ponctualité et atterrissages": "Punctuality and landings",
+"à l’heure (15 min)": "on time (15 min)",
+"retard moyen": "average delay",
+"départs": "departures",
+"pas assez de départs": "not enough departures",
+"atterrissage par toi": "landing by you",
+"atterrissages par toi": "landings by you",
+"atterrissage": "landing"
 },
 "it": {
 "janvier": "gennaio",
@@ -1916,6 +1924,14 @@ window.I18N={
 "Partielle": "Parziale",
 "trace": "traccia",
 "supposée, comme l’étape d’avant": "presunta, come la tratta precedente",
-"supposé, comme l’étape d’avant": "presunto, come la tratta precedente"
+"supposé, comme l’étape d’avant": "presunto, come la tratta precedente",
+"Ponctualité et atterrissages": "Puntualità e atterraggi",
+"à l’heure (15 min)": "in orario (15 min)",
+"retard moyen": "ritardo medio",
+"départs": "partenze",
+"pas assez de départs": "partenze insufficienti",
+"atterrissage par toi": "atterraggio tuo",
+"atterrissages par toi": "atterraggi tuoi",
+"atterrissage": "atterraggio"
 }
 };
