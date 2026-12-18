@@ -964,7 +964,15 @@ window.I18N={
 "Complètes": "Full",
 "Impossible de charger ses statistiques.": "Couldn’t load their statistics.",
 "Ses statistiques complètes ne sont pas encore disponibles.": "Their full statistics aren’t available yet.",
-"Impossible d’afficher ses statistiques.": "Couldn’t show their statistics."
+"Impossible d’afficher ses statistiques.": "Couldn’t show their statistics.",
+"Ses vols": "Their flights",
+"Ses journées": "Their days",
+"Ses périodes": "Their periods",
+"Ses gains de temps": "Where they save time",
+"Calculé avec les heures prévues et réelles de son carnet, en UTC. Les déroutements et les écarts de plus de 45 min entre bloc prévu et réel (horaire modifié) sont écartés.": "Worked out from the planned and actual times in their logbook, in UTC. Diversions and gaps of more than 45 min between planned and actual block (changed schedule) are left out.",
+"Ses atterrissages": "Their landings",
+"posés en PF": "landed as PF",
+"Son rythme": "Their pace"
 },
 "it": {
 "janvier": "gennaio",
@@ -1948,6 +1956,14 @@ window.I18N={
 "Complètes": "Complete",
 "Impossible de charger ses statistiques.": "Impossibile caricare le sue statistiche.",
 "Ses statistiques complètes ne sont pas encore disponibles.": "Le sue statistiche complete non sono ancora disponibili.",
-"Impossible d’afficher ses statistiques.": "Impossibile mostrare le sue statistiche."
+"Impossible d’afficher ses statistiques.": "Impossibile mostrare le sue statistiche.",
+"Ses vols": "I suoi voli",
+"Ses journées": "Le sue giornate",
+"Ses périodes": "I suoi periodi",
+"Ses gains de temps": "Dove recupera tempo",
+"Calculé avec les heures prévues et réelles de son carnet, en UTC. Les déroutements et les écarts de plus de 45 min entre bloc prévu et réel (horaire modifié) sont écartés.": "Calcolato con gli orari previsti ed effettivi del suo logbook, in UTC. Dirottamenti e scarti di oltre 45 min tra blocco previsto ed effettivo (orario modificato) sono esclusi.",
+"Ses atterrissages": "I suoi atterraggi",
+"posés en PF": "atterrati da PF",
+"Son rythme": "Il suo ritmo"
 }
 };

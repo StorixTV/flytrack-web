@@ -300,7 +300,7 @@ const rankName=r=>(RANKS.find(x=>x[0]===r)||[])[1]||r||'';
 function learnCrew(rank,icaoAl){if(rank&&!myRank()){const r=/^(CP|CPT|CAPT)$/.test(rank)?'CP':/^(FO|SFO)$/.test(rank)?'FO':/^SO$/.test(rank)?'SO':null;if(r)store.set('flytrack.rank',r)}
  if(icaoAl&&!store.get('flytrack.airline')){const a=AIRLINES.find(x=>x[1]===icaoAl||x[0]===icaoAl);if(a)store.set('flytrack.airline',a[0])}}
 /* the pilot's base: chosen in Réglages (or at sign-up), else the airport they leave from most */
-let BASE_OVR=null;/* a friend's statistics are worked out from their base, not the viewer's */
+let BASE_OVR=null,FRIEND=false;/* a friend's statistics: third person instead of "tu" *//* a friend's statistics are worked out from their base, not the viewer's */
 const myBase=()=>{if(BASE_OVR)return BASE_OVR;const b=store.get('flytrack.base');return b&&ap(b)?ap(b).icao:null};
 function base(F){const b=myBase();if(b)return b;return tally(F.filter(isJet),f=>f.from)[0]?.[0]||tally(F,f=>f.from)[0]?.[0]}
 markDiv(S.flights);
@@ -665,10 +665,10 @@ function viewStats(){
   const offs=F.filter(f=>f.out!=null),early=[...offs].sort((a,b)=>a.out-b.out)[0],late=F.filter(f=>f.in!=null).sort((a,b)=>((b.in-180+1440)%1440)-((a.in-180+1440)%1440))[0];
   const r7=rolling(F,7),r28=rolling(F,28);
   {const hb=homeBits(ALL);body+=hb.goals+hb.mem}
-  body+=sec(_t('Tes vols'),'',recCard([rec(_t('Vol le plus long'),fmtH(byLen.min),legRow(byLen),byLen),byDist.dist&&rec(_t('Plus longue distance'),nf(byDist.dist)+' NM',legRow(byDist),byDist),rec(_t('Vol le plus court'),fmtH(short.min),legRow(short),short),byPax.pax&&rec(_t('Avion le plus plein'),nf(byPax.pax)+_t(' passagers'),legRow(byPax),byPax)]));
+  body+=sec((FRIEND?_t('Ses vols'):_t('Tes vols')),'',recCard([rec(_t('Vol le plus long'),fmtH(byLen.min),legRow(byLen),byLen),byDist.dist&&rec(_t('Plus longue distance'),nf(byDist.dist)+' NM',legRow(byDist),byDist),rec(_t('Vol le plus court'),fmtH(short.min),legRow(short),short),byPax.pax&&rec(_t('Avion le plus plein'),nf(byPax.pax)+_t(' passagers'),legRow(byPax),byPax)]));
   const DV=F.filter(isDiv);if(DV.length)body+=sec(_t('Déroutements'),DV.length+'',recCard(DV.slice().reverse().map(f=>rec(typeof f.dv==='string'?_t('Prévu à ')+esc(code(f.dv))+(city(f.dv)?' · '+esc(city(f.dv)):''):esc(f.rem||_t('Déroutement')),esc(code(f.from))+' → '+esc(code(f.to))+(f.rem&&typeof f.dv==='string'?' <span class="k" style="display:inline;font-weight:400">· '+esc(f.rem)+'</span>':''),fdate(f.d),f))));
-  body+=sec(_t('Tes journées'),'',recCard([rec(_t('Journée la plus chargée'),busy[1]+_t(' secteurs'),fdate(busy[0])),rec(_t('Plus d’heures en un jour'),fmtH(busyH[1]),fdate(busyH[0])),early&&rec(_t('Off-block le plus tôt'),hm(early.out)+' UTC',esc(code(early.from))+' · '+fdate(early.d),early),late&&rec(_t('On-block le plus tard'),hm(late.in)+' UTC',esc(code(late.to))+' · '+fdate(late.d),late)]));
-  body+=sec(_t('Tes périodes'),_t('heures bloc'),recCard([rec(_t('Sur 7 jours glissants'),fmtH(r7.best),_t('jusqu’au ')+fdate(r7.end)),rec(_t('Sur 28 jours glissants'),fmtH(r28.best),_t('jusqu’au ')+fdate(r28.end)),bestM&&rec(_t('Meilleur mois'),fmtH(bestM[1]),mName(bestM[0])),best>1&&rec(_t('Plus longue série'),best+_t(' jours de vol d’affilée'),_t('jusqu’au ')+fdate(bEnd)),gap>0&&rec(_t('Plus longue pause'),gap+_t(' jours sans voler'),_t('jusqu’au ')+fdate(gEnd))]));
+  body+=sec((FRIEND?_t('Ses journées'):_t('Tes journées')),'',recCard([rec(_t('Journée la plus chargée'),busy[1]+_t(' secteurs'),fdate(busy[0])),rec(_t('Plus d’heures en un jour'),fmtH(busyH[1]),fdate(busyH[0])),early&&rec(_t('Off-block le plus tôt'),hm(early.out)+' UTC',esc(code(early.from))+' · '+fdate(early.d),early),late&&rec(_t('On-block le plus tard'),hm(late.in)+' UTC',esc(code(late.to))+' · '+fdate(late.d),late)]));
+  body+=sec((FRIEND?_t('Ses périodes'):_t('Tes périodes')),_t('heures bloc'),recCard([rec(_t('Sur 7 jours glissants'),fmtH(r7.best),_t('jusqu’au ')+fdate(r7.end)),rec(_t('Sur 28 jours glissants'),fmtH(r28.best),_t('jusqu’au ')+fdate(r28.end)),bestM&&rec(_t('Meilleur mois'),fmtH(bestM[1]),mName(bestM[0])),best>1&&rec(_t('Plus longue série'),best+_t(' jours de vol d’affilée'),_t('jusqu’au ')+fdate(bEnd)),gap>0&&rec(_t('Plus longue pause'),gap+_t(' jours sans voler'),_t('jusqu’au ')+fdate(gEnd))]));
   body+=funSec();
  }
  else if(tab==='ponct'){
@@ -686,8 +686,8 @@ function viewStats(){
   const rowsOf=arr=>`<div class="card" style="padding:4px 16px">${arr.map(([k,v,n],i)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:11px 0;${i<arr.length-1?'border-bottom:1px solid var(--line)':''}"><span><span class="mono" style="font-weight:700">${esc(k)}</span> <span class="k" style="display:inline">${n} ${_t('vols')}</span></span><span class="mono" style="font-weight:700;white-space:nowrap">${mins(v)}</span></div>`).join('')}</div>`;
   if(rs.length>=4){const s=[...rs].sort((a,b)=>a[1]-b[1]);body+=sec(_t('Routes les plus ponctuelles'),_t('retard médian à l’arrivée'),rowsOf(s.slice(0,3)))+sec(_t('Routes les moins ponctuelles'),'',rowsOf(s.slice(-3).reverse()))}
   const gs=[...R].filter(([,v])=>v.g.length>=3).map(([k,v])=>[k,med(v.g),v.g.length]).sort((a,b)=>b[1]-a[1]);
-  if(gs.length>=3)body+=sec(_t('Là où tu gagnes du temps'),_t('gain médian en route'),rowsOf(gs.slice(0,3).map(([k,v,n])=>[k,-v,n])));
-  body+=`<p class="k" style="font-size:12px">${_t('Calculé avec les heures prévues et réelles de ton export, en UTC. Les déroutements et les écarts de plus de 45 min entre bloc prévu et réel (horaire modifié) sont écartés.')}</p>`}
+  if(gs.length>=3)body+=sec((FRIEND?_t('Ses gains de temps'):_t('Là où tu gagnes du temps')),_t('gain médian en route'),rowsOf(gs.slice(0,3).map(([k,v,n])=>[k,-v,n])));
+  body+=`<p class="k" style="font-size:12px">${(FRIEND?_t('Calculé avec les heures prévues et réelles de son carnet, en UTC. Les déroutements et les écarts de plus de 45 min entre bloc prévu et réel (horaire modifié) sont écartés.'):_t('Calculé avec les heures prévues et réelles de ton export, en UTC. Les déroutements et les écarts de plus de 45 min entre bloc prévu et réel (horaire modifié) sont écartés.'))}</p>`}
  }
  else if(tab==='rythme'){
    body+=homeBits(ALL).rhythm;
@@ -695,7 +695,7 @@ function viewStats(){
   const dist=[1,2,3,4,5].map(n=>({l:n<5?n+_tp(n,' secteur',' secteurs'):_t('5 et plus'),s:n<5?String(n):'5+',v:[...byDay.values()].filter(a=>n<5?a.length===n:a.length>=5).length}));
   const ns=[...byDay].filter(([,a])=>a.at(-1).to!==bs).map(([d,a])=>a.at(-1).to),nsT=tally(ns,c=>c).slice(0,5);
   const offs=F.filter(f=>f.out!=null);
-  if(byDay.size)body+=sec(_t('Tes journées'),byDay.size+_t(' jours de vol'),chartCard(bars(dist,{H:110,fmt:v=>v+_t(' jours'),label:_t('Jours de vol par nombre de secteurs')})));
+  if(byDay.size)body+=sec((FRIEND?_t('Ses journées'):_t('Tes journées')),byDay.size+_t(' jours de vol'),chartCard(bars(dist,{H:110,fmt:v=>v+_t(' jours'),label:_t('Jours de vol par nombre de secteurs')})));
   if(byDay.size)body+=sec(_t('Nuits hors base'),'',grid2(statTile(nf(ns.length),'nightstops',_t('la journée finit ailleurs qu’à ')+esc(code(bs)))+statTile(pct(ns.length,byDay.size),_t('des jours de vol'),'')))+(nsT.length?topList(nsT.map(([c,n])=>[esc(city(c)||code(c)),n,esc(code(c))])):'');
   body+=sec(_t('Jours de la semaine'),_t('secteurs'),chartCard(bars(WD.map((l,i)=>({l,v:F.filter(f=>(toD(f.d).getDay()+6)%7===i).length})),{H:110,fmt:v=>v+_t(' secteurs'),label:_t('Secteurs par jour de la semaine')})));
   if(offs.length)body+=sec(_t('Heure d’off-block'),'UTC',chartCard(bars(Array.from({length:24},(_,h)=>({l:String(h).padStart(2,'0')+_t('h UTC'),s:String(h),v:offs.filter(f=>Math.floor(f.out/60)===h).length})),{H:110,fmt:v=>v+_t(' vols'),every:3,label:_t('Vols par heure d’off-block en UTC')})));
@@ -723,7 +723,7 @@ function viewStats(){
   const pfL=F.filter(f=>f.pf===1&&ldg(f)>0),landed=tally(pfL,f=>f.to),visited=new Set(F.map(f=>f.to)),never=[...visited].filter(c=>!pfL.some(f=>f.to===c)&&c!==bs);
   if(dests.length)body+=sec(_t('Destinations'),'hors '+esc(code(bs)),topList(dests.map(([c,n])=>[esc(city(c)||code(c)),n,esc(code(c))])));
   body+=sec(_t('Routes'),'',topList(routes.map(([k,n])=>[`<span class="mono" style="font-weight:700">${esc(k)}</span>`,n])));
-  if(pfL.length)body+=sec(_t('Tes atterrissages'),_t('en PF'),grid2(statTile(nf(landed.length),_t('aéroports'),_t('où tu as posé'))+statTile(nf(never.length),_t('jamais posé'),_t('visités en PM seulement')))+topList(landed.slice(0,6).map(([c,n])=>[esc(city(c)||code(c)),n,esc(code(c))]))+(never.length?`<div class="hs nobar" style="display:flex;gap:8px">${never.slice(0,30).map(c=>`<span class="chip mono" style="display:inline-flex;align-items:center;font-weight:700">${esc(code(c))}</span>`).join('')}</div>`:''));
+  if(pfL.length)body+=sec((FRIEND?_t('Ses atterrissages'):_t('Tes atterrissages')),_t('en PF'),grid2(statTile(nf(landed.length),_t('aéroports'),(FRIEND?_t('posés en PF'):_t('où tu as posé')))+statTile(nf(never.length),_t('jamais posé'),_t('visités en PM seulement')))+topList(landed.slice(0,6).map(([c,n])=>[esc(city(c)||code(c)),n,esc(code(c))]))+(never.length?`<div class="hs nobar" style="display:flex;gap:8px">${never.slice(0,30).map(c=>`<span class="chip mono" style="display:inline-flex;align-items:center;font-weight:700">${esc(code(c))}</span>`).join('')}</div>`:''));
   if(regs.length)body+=sec(_t('Avions'),new Set(F.map(f=>f.reg).filter(Boolean)).size+_t(' immatriculations'),topList(regs.map(([k,n])=>[`<span class="mono" style="font-weight:700">${esc(k)}</span>`,n,esc(tname(F.find(f=>f.reg===k)?.type)),k]),{act:k=>`data-reg="${esc(k)}"`}));
   if(types.length>1)body+=sec(_t('Types'),'',topList(types.map(([k,n])=>[esc(tname(k)),n])));
  }
@@ -770,8 +770,8 @@ function viewPilotStats(){const P=pilotData(),back=`<button type="button" class=
  if(!d)return`${back}<div class="pad" style="padding-top:calc(70px + env(safe-area-inset-top))"><p class="k">${SO.psf?.err?_t('Impossible de charger ses statistiques.'):SO.psf?_t('Ses statistiques complètes ne sont pas encore disponibles.'):_t('Chargement…')}</p></div>`;
  const F=d.f.map((r,i)=>{const o={id:i};d.k.forEach((k,j)=>{if(r[j]!=null)o[k]=r[j]});return o}),Sm=(d.s||[]).map(([d_,min,type,dev])=>({d:d_,min,type,dev}));
  const keep={f:S.flights,s:S.sims,t:STABS.slice(),m:S.meta};let v='';
- S.flights=F;S.sims=Sm;S.meta={...(S.meta||{}),excl:[]};BASE_OVR=P.base?ap(P.base)?.icao||null:null;STABS.splice(0,STABS.length,...keep.t.filter(x=>x[0]!=='equipage'));if(S.stab==='equipage')S.stab='resume';
- try{v=viewStats()}catch(e){v=`<p class="k">${_t('Impossible d’afficher ses statistiques.')}</p>`}finally{S.flights=keep.f;S.sims=keep.s;S.meta=keep.m;BASE_OVR=null;STABS.splice(0,STABS.length,...keep.t)}
+ S.flights=F;S.sims=Sm;S.meta={...(S.meta||{}),excl:[]};FRIEND=true;BASE_OVR=P.base?ap(P.base)?.icao||null:null;STABS.splice(0,STABS.length,...keep.t.filter(x=>x[0]!=='equipage'));if(S.stab==='equipage')S.stab='resume';
+ try{v=viewStats()}catch(e){v=`<p class="k">${_t('Impossible d’afficher ses statistiques.')}</p>`}finally{S.flights=keep.f;S.sims=keep.s;S.meta=keep.m;BASE_OVR=null;FRIEND=false;STABS.splice(0,STABS.length,...keep.t)}
  /* their flights cannot be opened from here (they are not in this phone's logbook): links to flights, aircraft, people and airports are removed */
  v=v.replace(/ data-(flight|reg|pic|ap|photo|type|act)="[^"]*"/g,'').replace(`<h1 class="h1">${_t('Stats')}</h1>`,`<h1 class="h1" style="padding-left:52px">${esc(P.who?.name||P.first||'')}</h1>`);
  return back+v}
@@ -1354,7 +1354,7 @@ function homeBits(F){
  const hT=nextOf(totMin/60,[100,250,500,1000,1500,2000,2500,3000,4000,5000,7500,10000]),lT=nextOf(totL,[50,100,250,500,750,1000,1500,2000,3000,5000]);
  const eta=(rem,pace)=>{if(!pace)return'';const d=new Date(lastD);d.setDate(d.getDate()+rem/pace);return MOL[d.getMonth()]+' '+d.getFullYear()};
  return{
- rhythm:`<section class="sec"><h2>${_t('Ton rythme')} <small>${daysY} ${_t('jours de vol en')} ${yr}</small></h2>
+ rhythm:`<section class="sec"><h2>${(FRIEND?_t('Son rythme'):_t('Ton rythme'))} <small>${daysY} ${_t('jours de vol en')} ${yr}</small></h2>
  <div class="card" style="padding:14px 16px 12px"><svg viewBox="0 0 320 128" style="width:100%;height:auto;display:block" role="img" aria-label="${_t('Calendrier des jours de vol des 20 dernières semaines')}"><g font-family="Inter,sans-serif" font-size="10" fill="var(--mute)">${labs}</g>${cells}</svg>
  <p class="k" style="font-size:11px;text-align:right;margin-top:6px">${_t('Plus la case est claire, plus il y a de secteurs ce jour-là')}</p></div></section>`,
  mem:`${mem?`<section class="sec"><h2>${_t('Il y a un an')}${mem.off?` <small>${fdate(mem.d)}</small>`:''}</h2><button type="button" class="card" data-flight="${mem.fl[0].id}" style="border:0;text-align:left;padding:14px 16px;display:flex;gap:14px;align-items:center">
@@ -2264,7 +2264,7 @@ function viewAccount(){
  ${fol?`<button type="button" data-sact="wantimport" style="border:0;background:none;color:var(--acc);font-weight:600;min-height:44px">${_t('Tu es pilote ? Passer en mode pilote')}</button>`:''}`)}
 const syncLine=()=>{const st=syncSt();if(mode()==='follower')return'';const t=st.dirty?_t('Modifications pas encore envoyées · elles partiront dès que tu auras du réseau'):st.at?_t('Carnet sauvegardé dans ton compte · ')+ago(Date.parse(st.at)):_t('Pas encore sauvegardé');return`<div class="card" style="padding:14px 16px;display:flex;gap:12px;align-items:center">${ico(st.dirty?'clock':'check',20,st.dirty?'var(--amb)':'var(--good)')}<span class="k" style="flex:1">${t}</span></div>`};
 /* same number as the offline cache in sw.js: bump both together */
-const APP_V='249';
+const APP_V='250';
 const accountRows=()=>`${syncLine()}<div class="card" style="padding:0 16px;margin-top:8px">
   <button type="button" data-sact="signout" style="width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600">${_t('Se déconnecter')}</button>
   <button type="button" data-sact="delacc" style="width:100%;border:0;background:none;text-align:left;padding:14px 0;min-height:52px;font-weight:600;color:var(--amb)">${SO.confirmDel?_t('Confirmer : supprimer mon compte et ce que j’ai partagé'):_t('Supprimer mon compte')}</button></div>
